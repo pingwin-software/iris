@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PlatformDashboard } from "./PlatformDashboard";
 import { PlatformLogin } from "./PlatformLogin";
 import { PlatformChangePassword } from "./PlatformChangePassword";
 import { PlatformTwoFactorDialog } from "./PlatformTwoFactorDialog";
 import { BackofficeScreen } from "./BackofficeScreen";
+import { LogoutConfirmDialog } from "@/components/LogoutConfirmDialog";
+import { useLeaveSessionGuard } from "@/hooks/useLeaveSessionGuard";
 import type { PlatformAdmin } from "@/types/platform";
 
 // Dashboard surfaces. Always dark, like an ops console, whatever the app
@@ -20,6 +22,9 @@ const CONSOLE_VARS = {
   colorScheme: "dark",
 } as React.CSSProperties;
 
+const isBackofficePath = (pathname: string): boolean =>
+  pathname === "/backoffice" || pathname.startsWith("/backoffice/");
+
 type ConsoleState = { kind: "checking" } | { kind: "signedOut" } | { kind: "signedIn"; admin: PlatformAdmin };
 
 /**
@@ -34,11 +39,20 @@ export function PlatformConsole(): React.JSX.Element {
   // that opens the console, closing it before signs out.
   const enrolled = useRef(false);
 
-  const logout = (): void => {
-    void window.api
+  const logout = useCallback((): Promise<void> => {
+    return window.api
       .platformLogout()
+      .then(() => undefined)
       .catch(() => undefined)
       .finally(() => setState({ kind: "signedOut" }));
+  }, []);
+
+  // Leaving the Backoffice (Back to the organization picker) must not keep
+  // the superadmin session open behind the operator's back: ask first, and
+  // sign out before letting the navigation through.
+  const leaveGuard = useLeaveSessionGuard(state.kind === "signedIn", isBackofficePath);
+  const signOutAndLeave = (): void => {
+    void logout().finally(leaveGuard.proceed);
   };
 
   useEffect(() => {
@@ -94,7 +108,7 @@ export function PlatformConsole(): React.JSX.Element {
             }}
             onClose={() => {
               if (enrolled.current) setState({ kind: "signedIn", admin: { ...state.admin, twoFactorEnabled: true } });
-              else logout();
+              else void logout();
             }}
           />
         </BackofficeScreen>
@@ -103,9 +117,14 @@ export function PlatformConsole(): React.JSX.Element {
           username={state.admin.username}
           role={state.admin.role}
           twoFactorEnabled={state.admin.twoFactorEnabled}
-          onLogout={logout}
+          onLogout={() => void logout()}
         />
       )}
+      <LogoutConfirmDialog
+        open={leaveGuard.blocked}
+        onStay={leaveGuard.stay}
+        onLogout={signOutAndLeave}
+      />
     </div>
   );
 }

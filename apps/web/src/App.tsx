@@ -7,8 +7,10 @@ import {
   Routes,
   Route,
   Outlet,
-  Navigate,
+  useLocation,
   useNavigate,
+  useNavigationType,
+  useOutletContext,
 } from "react-router-dom";
 import { LoginFlow } from "@/components/Login/LoginFlow";
 import { loginEntryPath } from "@/lib/organization-login";
@@ -19,6 +21,8 @@ import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { InteractiveTourProvider } from "@/components/tour/InteractiveTourProvider";
 import { ModuleGate } from "@/components/ModuleGate";
 import { AppShell } from "@/components/layout/AppShell";
+import { LogoutConfirmDialog } from "@/components/LogoutConfirmDialog";
+import { useAuth } from "@/hooks/useAuth";
 import { AuthContext } from "@/contexts/AuthContext";
 import { OrganizationContext } from "@/contexts/OrganizationContext";
 import {
@@ -101,10 +105,49 @@ function StartupLoadingScreen(): React.JSX.Element {
  * (e.g. the cost-review badge count) on every route change.
  */
 function AppShellLayout(): React.JSX.Element {
+  // The last page of the signed-in app, for `SignedInLoginPrompt` to return to.
+  const location = useLocation();
+  const lastAppLocation = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isLoginPath(location.pathname)) {
+      lastAppLocation.current = `${location.pathname}${location.search}${location.hash}`;
+    }
+  }, [location]);
   return (
     <AppShell>
-      <Outlet />
+      <Outlet context={lastAppLocation} />
     </AppShell>
+  );
+}
+
+const isLoginPath = (pathname: string): boolean =>
+  pathname === "/login" || pathname.startsWith("/login/");
+
+/**
+ * Reached while signed in, almost always with the Back button walking past
+ * the first page into the sign-in screens. Signing out is explicit: ask, and
+ * either sign out or go back to where the operator was.
+ */
+function SignedInLoginPrompt(): React.JSX.Element {
+  const { currentUser, onLogout } = useAuth();
+  const navigate = useNavigate();
+  const navigationType = useNavigationType();
+  const lastAppLocation = useOutletContext<React.RefObject<string | null>>();
+  const stay = (): void => {
+    if (navigationType === "POP" && lastAppLocation.current) {
+      // Undo the Back press, keeping the history as it was.
+      navigate(1);
+    } else {
+      navigate(lastAppLocation.current ?? "/", { replace: true });
+    }
+  };
+  return (
+    <LogoutConfirmDialog
+      open
+      impersonating={Boolean(currentUser.impersonatedBy)}
+      onStay={stay}
+      onLogout={onLogout}
+    />
   );
 }
 
@@ -441,9 +484,9 @@ function AppContent(): React.JSX.Element {
                     <TooltipProvider>
                       <InteractiveTourProvider>
                         <Routes>
-                          {/* Already signed in: the sign-in pages have nothing to show. */}
-                          <Route path="/login/*" element={<Navigate to="/" replace />} />
                           <Route element={<AppShellLayout />}>
+                            {/* Already signed in: ask before signing out. */}
+                            <Route path="/login/*" element={<SignedInLoginPrompt />} />
                             <Route path="/" element={<DashboardPage />} />
                             <Route path="/customers" element={<CustomersPage />} />
                             <Route path="/customers/new" element={<CustomerDetailPage />} />

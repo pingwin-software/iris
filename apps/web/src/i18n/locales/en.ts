@@ -514,6 +514,19 @@ export const en: typeof sr = {
     stay: 'Stay',
     leave: 'Leave without saving',
   },
+  logoutPrompt: {
+    title: 'Sign out?',
+    description:
+      'This leaves the signed-in part of the app. Do you want to sign out? If you stay, you continue where you were.',
+    confirm: 'Sign out',
+    stay: 'Stay signed in',
+    impersonation: {
+      title: 'Stop impersonating?',
+      description:
+        'This leaves the organization you entered. Do you want to stop impersonating and return to the Backoffice?',
+      confirm: 'Stop impersonating',
+    },
+  },
   combobox: {
     placeholder: 'Select an item',
     searchPlaceholder: 'Search...',

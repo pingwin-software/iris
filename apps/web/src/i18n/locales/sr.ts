@@ -513,6 +513,19 @@ export const sr = {
     stay: 'Ostani',
     leave: 'Napusti bez čuvanja',
   },
+  logoutPrompt: {
+    title: 'Odjaviti se?',
+    description:
+      'Ovim napuštate prijavljeni deo aplikacije. Da li želite da se odjavite? Ako ostanete, nastavljate tamo gde ste bili.',
+    confirm: 'Odjavi se',
+    stay: 'Ostani prijavljen',
+    impersonation: {
+      title: 'Prekinuti impersonaciju?',
+      description:
+        'Ovim napuštate organizaciju u koju ste ušli. Da li želite da prekinete impersonaciju i vratite se u Backoffice?',
+      confirm: 'Prekini impersonaciju',
+    },
+  },
   combobox: {
     placeholder: 'Izaberite stavku',
     searchPlaceholder: 'Pretraga...',
