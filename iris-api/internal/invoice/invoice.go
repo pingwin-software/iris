@@ -69,8 +69,8 @@ const (
 	KindInvoice Kind = "invoice"
 	// KindOffer is the ponuda: a priced proposal, valid until DueDate.
 	KindOffer Kind = "offer"
-	// KindProforma is the profaktura: an advance payment request, payable by
-	// DueDate. Nothing has been supplied yet, so SupplyDate is not printed.
+	// KindProforma is the profaktura (predračun): a request for advance
+	// payment by DueDate; the račun follows the payment.
 	KindProforma Kind = "proforma"
 )
 
@@ -102,7 +102,7 @@ func (inv Invoice) IsOffer() bool { return inv.Kind == KindOffer }
 // IsProforma reports whether the document is a profaktura.
 func (inv Invoice) IsProforma() bool { return inv.Kind == KindProforma }
 
-// Title is the document's name as printed in its heading.
+// Title is the document's name as printed: Račun, Ponuda or Profaktura.
 func (inv Invoice) Title() string {
 	switch inv.Kind {
 	case KindOffer:
