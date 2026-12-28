@@ -946,7 +946,7 @@ function AdminChapter(): React.JSX.Element {
         items={[
           { term: "Naziv firme", body: "Ime koje svi vide u zaglavlju aplikacije." },
           { term: "Logotip na prijavi", body: "Slika na stranici za prijavu vaše firme. PNG, JPEG ili WebP, do 512 KB." },
-          { term: "Sadržaj radnog naloga (PDF)", body: "Koje sekcije se vide na odštampanom nalogu: način isporuke, vrsta dokumenta, adresa za slanje, završetak posla, potpisi." },
+          { term: "Izgled naloga", body: "Raspored blokova na odštampanom nalogu. Otvara se pravi list naloga na kome blokove prevlačite, menjate im veličinu ili ih isključujete; „Vrati na podrazumevano“ vraća ugrađeni izgled. Uređuje se na računaru, a na papiru se ništa ne menja dok ne sačuvate." },
           { term: "Redosled kolona stavki", body: "Kojim redom idu kolone u tabeli stavki na odštampanom nalogu." },
           { term: "Tip dokumenta", body: "Podrazumevani način naplate za nove naloge: faktura, otkup ili profaktura." },
           { term: "Prioritet", body: "Podrazumevani prioritet i da li operater sme da ga menja." },

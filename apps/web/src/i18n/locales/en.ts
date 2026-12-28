@@ -1700,6 +1700,10 @@ export const en: typeof sr = {
     done: 'Done',
     close: 'Close',
     entries: {
+      printLayout: {
+        title: 'Arrange the work order yourself',
+        body: '**Settings** has a new card, **Work order layout**. It opens the real work order sheet, where you **drag** the blocks (client, items, finishing, note…) where you want them, **resize** them by an edge and switch off the ones you do not need with **x**. The sheet is filled with your own orders, the longest one included, so you see at once what fits. **Undo** takes a step back and **Back to default** brings the built-in layout back. Nothing changes on paper until you click **Save layout**. We finished our design; feel free to fix it.',
+      },
       orderFormatting: {
         title: 'Orders print the way you type them',
         body: 'Iris no longer turns everything into **CAPITALS**: what you type in small letters prints in small letters. The **Description**, **Finishing**, **Note** and **Delivery address** fields and the item names show a small bar with **B** (or Ctrl+B) for bold and **AA** / **aa** for capitals and small letters. The client name stays in capitals. The new **Finishing** field prints on the right, under the packages, and the type on the order is a little smaller so everything fits. Caps Lock finally means something.',

@@ -367,7 +367,7 @@ This document records the project-level architectural decisions (ADRs) that shap
 ---
 
 ## D-031: Organizations arrange the printed work order on a grid
-- **Status**: `accepted` (delivered in three steps: (1) the stored layout and both renderers drawing from it, done; (2) the editor in Settings, "Izgled naloga", replacing the "PDF sections" card; (3) continuation-page overflow for text and row blocks). Design: `docs/superpowers/specs/2026-12-28-print-layout-editor-design.md`.
+- **Status**: `accepted` (delivered in three steps: (1) the stored layout and both renderers drawing from it, done; (2) the editor in Settings, "Izgled naloga", replacing the "PDF sections" card, done: web only, a pure layout engine that relocates or trims the blocks in the way since the default layout fills the sheet, plan `docs/superpowers/plans/2026-12-28-print-layout-editor.md`; (3) continuation-page overflow for text and row blocks). Design: `docs/superpowers/specs/2026-12-28-print-layout-editor-design.md`.
 - **Context**: The printed work order had one fixed arrangement with five section toggles. Every shop prints on its own paper habits ("move Dorada under the parcels", "we never use the signature"), and each such wish was a code change in two renderers (the Go PDF template and the web print sheet).
 - **Decision**:
   - **A snap grid, not a free canvas.** The sheet body under the fixed title strip is 12 columns x 24 rows. A layout is `{ version: 1, blocks: [{ id, x, y, w, h }] }`: blocks cannot overlap or leave the sheet and each has a minimum size, so an invalid or unreadable sheet cannot be saved. Free millimetre placement was rejected: it makes overlaps and gaps easy and is not "idiot proof".

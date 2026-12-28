@@ -1699,6 +1699,10 @@ export const sr = {
     done: 'Gotovo',
     close: 'Zatvori',
     entries: {
+      printLayout: {
+        title: 'Nalog sada rasporedite sami',
+        body: 'U **Podešavanjima** je nova kartica **Izgled naloga**. Otvori se pravi list radnog naloga, pa blokove (klijent, stavke, dorada, napomena…) **prevlačite** gde vam odgovara, **razvlačite** za ivicu, a one koji vam ne trebaju isključite na **x**. List se puni vašim nalozima, pa i najdužim, da odmah vidite šta staje. **Poništi** vraća korak unazad, a **Vrati na podrazumevano** ugrađeni izgled. Dok ne kliknete **Sačuvaj raspored**, na papiru se ništa ne menja. Mi smo svoj dizajn završili, vi ga slobodno popravite.',
+      },
       orderFormatting: {
         title: 'Nalog se štampa kako ga otkucate',
         body: 'Iris više ne pretvara sve u **VELIKA SLOVA**: šta otkucate malim, izađe malim. U poljima **Opis**, **Dorada**, **Napomena**, **Adresa za dostavu** i u nazivu stavke pojavi se mala traka sa **B** (ili Ctrl+B) za podebljano i dugmićima **AA** i **aa** za velika i mala slova. Ime klijenta ostaje velikim slovima. Novo polje **Dorada** štampa se desno, ispod paketa, a slova na nalogu su malo sitnija da sve stane. Caps Lock sad stvarno nešto znači.',

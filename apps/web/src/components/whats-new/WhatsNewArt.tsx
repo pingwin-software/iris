@@ -244,6 +244,33 @@ const companySort = (
   </>
 );
 
+/** Print layout: the sheet's blocks, one picked up and dropped somewhere else, then saved. */
+const printLayout = (
+  <>
+    <rect className="hs-card" x="14" y="12" width="52" height="16" rx="2" />
+    <text className="hs-text" x="20" y="23">Potpis</text>
+    <text className={`hs-text-strong hs-acc-text ${fx("pop", 55)}`} x="56" y="23.5">+</text>
+    <rect className="hs-card" x="82" y="6" width="84" height="84" rx="1" />
+    <rect className="hs-mute" x="88" y="12" width="48" height="10" />
+    <rect className="hs-mute" x="140" y="12" width="20" height="10" />
+    <rect className="hs-mute" x="88" y="26" width="72" height="12" />
+    <rect className="hs-mute" x="88" y="42" width="48" height="26" />
+    <rect className={`hs-acc ${fx("fade-out", 28)}`} x="140" y="42" width="20" height="12" />
+    <g className={fx("slide", 32)}>
+      <rect className="hs-acc" x="88" y="72" width="34" height="12" />
+      {[[86, 70], [120, 70], [86, 82], [120, 82]].map(([x, y]) => (
+        <rect key={`${x}-${y}`} className="hs-card" x={x} y={y} width="4" height="4" />
+      ))}
+    </g>
+    <rect className={`hs-mute ${fx("fade", 44)}`} x="126" y="72" width="34" height="12" />
+    <rect className={`hs-mute ${fx("grow-x", 40)}`} x="140" y="42" width="20" height="26" />
+    <g className={fx("pop", 68)}>
+      <rect className="hs-acc" x="180" y="40" width="44" height="14" rx="1" />
+      <text className="hs-text-on" x="202" y="50" textAnchor="middle">✓</text>
+    </g>
+  </>
+);
+
 /** Order formatting: a line typed as is, one word turns bold, the Dorada box fills in. */
 const orderFormatting = (
   <>
@@ -269,6 +296,7 @@ const orderFormatting = (
 );
 
 const SCENES: Record<WhatsNewId, React.JSX.Element> = {
+  printLayout,
   orderFormatting,
   longOrderPrint,
   livePdv,
