@@ -60,6 +60,11 @@ func (s *FixtureStore) UpdateOrganizationSettings(
 	if update.ShowShippingOptions != nil {
 		current.ShowShippingOptions = *update.ShowShippingOptions
 	}
+	if update.PrintLayout.Set {
+		if _, _, err := applyPrintLayoutUpdate(&current, update.PrintLayout.Value); err != nil {
+			return domain.OrganizationSettings{}, err
+		}
+	}
 	if update.SellerIdentity != nil {
 		identity, err := normalizeSellerIdentity(*update.SellerIdentity)
 		if err != nil {
@@ -80,6 +85,8 @@ func (s *FixtureStore) UpdateOrganizationSettings(
 	showShippingOptions := current.ShowShippingOptions
 	s.showShippingOptions = &showShippingOptions
 	s.sellerIdentity = cloneSellerIdentity(current.SellerIdentity)
+	s.printLayout = clonePrintLayout(current.PrintLayout)
+	current.PrintLayout = clonePrintLayout(current.PrintLayout)
 	return current, nil
 }
 
@@ -116,6 +123,7 @@ func (s *FixtureStore) organizationSettingsLocked() domain.OrganizationSettings 
 		PrintItemColumns:    printItemColumns,
 		ShowShippingOptions: showShippingOptions,
 		SellerIdentity:      cloneSellerIdentity(s.sellerIdentity),
+		PrintLayout:         clonePrintLayout(s.printLayout),
 		Modules:             s.modules,
 	}
 }

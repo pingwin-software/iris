@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
   BillingDocumentType,
@@ -13,7 +14,10 @@ import {
   normalizePrintItemColumns,
   type BillingDefaults,
   type PrintItemColumn,
+  type PrintLayout,
+  type PrintLayoutBlockId,
 } from "@/types/settings";
+import { printBlockStyle } from "@/lib/print-layout";
 import { formatWorkOrderDate } from "@/shared/utils/work-orders";
 import {
   printDescriptionColumns,
@@ -24,6 +28,8 @@ import { useEnumValues } from "@/hooks/useEnumValues";
 import { cn } from "@/lib/utils";
 import i18n from "@/i18n";
 import { getPrintParcels, type PrintParcels } from "@/lib/work-orders/parcels";
+import { balanceRichTextLines, richTextLines } from "@/lib/rich-text";
+import { RichText } from "@/components/ui/rich-text";
 
 interface PrintCheckRow {
   label: string;
@@ -65,6 +71,13 @@ function uppercaseLine(value: string | null | undefined): string | null {
   return trimmed.toLocaleUpperCase("sr-Latn-RS");
 }
 
+// A free-text value as the operator typed it, trimmed. Only the client block
+// (and the fixed labels) is still forced to capitals; everything else keeps its
+// case, and the returned text may carry **bold** markers for <RichText>.
+function typedLine(value: string | null | undefined): string | null {
+  return value?.trim() || null;
+}
+
 // Thousands-grouped amount with up to two decimals, no currency suffix:
 // 15000 -> "15.000". Used both for the grand total and per-line prices.
 function formatPrintAmount(value: number): string {
@@ -97,7 +110,7 @@ function formatOptionalDate(value: string | null | undefined): string {
 // only; it deliberately does not fall back to the client's location address,
 // which is shown separately at the top of the nalog (under the client name).
 export function resolvePrintShippingAddress(order: WorkOrder): string | null {
-  return uppercaseLine(order.shipping.shippingAddress);
+  return typedLine(order.shipping.shippingAddress);
 }
 
 // The client's own (registry/location) address, printed in subscript under the
@@ -229,9 +242,14 @@ function jobDetailsHasContent(
     details.productCode?.trim() ||
       details.paperWeightGsm != null ||
       details.dimensions?.trim() ||
-      details.quantity != null ||
-      details.finishingNote?.trim(),
+      details.quantity != null,
   );
+}
+
+// The "DORADA" box lines: the order's finishing note as typed. It is not part
+// of the description; it prints in its own box under the packages.
+export function buildPrintFinishingLines(order: WorkOrder): string[] {
+  return richTextLines(order.jobDetails?.finishingNote);
 }
 
 // The "opis posla" (job description) lines only: the structured job details when
@@ -243,23 +261,24 @@ export function buildPrintDescriptionLines(order: WorkOrder): string[] {
   const details = order.jobDetails;
   const detailLines = jobDetailsHasContent(details)
     ? [
-        uppercaseLine(details?.productCode),
+        typedLine(details?.productCode),
         details?.paperWeightGsm
           ? i18n.t("workOrders.print.gsmSuffix", { value: details.paperWeightGsm })
           : null,
-        uppercaseLine(details?.dimensions),
+        typedLine(details?.dimensions),
         details?.quantity
           ? i18n.t("workOrders.print.pcsSuffix", { value: details.quantity })
           : null,
-        uppercaseLine(details?.finishingNote),
       ].filter((line): line is string => Boolean(line))
     : [];
 
   return detailLines.length > 0
     ? detailLines
-    : splitDescriptionEntries(order.jobDescription)
-        .map(uppercaseLine)
-        .filter((line): line is string => Boolean(line));
+    : balanceRichTextLines(
+        splitDescriptionEntries(order.jobDescription)
+          .map(typedLine)
+          .filter((line): line is string => Boolean(line)),
+      );
 }
 
 // A single "stavka" (line item) rendered as a table row: name plus the selling
@@ -281,7 +300,7 @@ export interface PrintItemRow {
 export function buildPrintItemRows(order: WorkOrder): PrintItemRow[] {
   const rows: PrintItemRow[] = [];
   for (const item of order.invoiceDraft.lineItems) {
-    const name = uppercaseLine(item.description);
+    const name = typedLine(item.description);
     if (!name) continue;
     const unit = uppercaseLine(item.unit);
     const quantity =
@@ -326,8 +345,8 @@ export function printItemCell(
 
 function buildPrintNoteLines(order: WorkOrder): string[] {
   return [
-    uppercaseLine(order.note),
-    ...order.customerNotes.map((note) => uppercaseLine(note.body)),
+    ...richTextLines(order.note),
+    ...order.customerNotes.flatMap((note) => richTextLines(note.body)),
     order.billingDocumentNumber
       ? i18n.t("workOrders.print.documentNumber", {
           number: order.billingDocumentNumber,
@@ -357,6 +376,42 @@ function fitPanelFont(
   }
 }
 
+// Font of the Stavke once they are split over two pages: no longer squeezed
+// to the floor, since the rest has a page of its own (SPLIT_FONT in the PDF
+// template).
+const SPLIT_PRINT_FONT_PX = 11;
+
+// Fits the Stavke to their panel and, when they still overflow at the
+// smallest font, hides trailing rows until the panel fits, showing the note
+// that says how many moved. Returns that number; the caller renders those
+// rows on the continuation page. Mirrors splitItems in the PDF template. The
+// `hidden` flags are set on the DOM directly: React never sets them, so they
+// survive a render and are recomputed by the next fit.
+function splitItemRows(panel: HTMLElement | null, lines: HTMLElement | null): number {
+  if (!panel || !lines) return 0;
+  const rows = Array.from(lines.querySelectorAll<HTMLElement>("tbody > tr"));
+  const note = panel.querySelector<HTMLElement>(".work-order-print-items-continued");
+  rows.forEach((row) => {
+    row.hidden = false;
+  });
+  if (note) note.hidden = true;
+  fitPanelFont(panel, lines);
+  if (panel.scrollHeight <= panel.clientHeight) return 0;
+  lines.style.fontSize = `${SPLIT_PRINT_FONT_PX}px`;
+  if (note) note.hidden = false;
+  let moved = 0;
+  for (
+    let index = rows.length - 1;
+    index > 0 && panel.scrollHeight > panel.clientHeight;
+    index--
+  ) {
+    rows[index].hidden = true;
+    moved++;
+  }
+  if (moved === 0 && note) note.hidden = true;
+  return moved;
+}
+
 // Shrinks each numeric stavke cell's font until its (nowrap) value fits the
 // fixed column width, so a large figure scales down instead of overflowing its
 // column. Only the offending cell shrinks; the name column and the rest of the
@@ -378,10 +433,21 @@ function fitCellWidths(container: HTMLElement | null): void {
   });
 }
 
+// The tick of a checked box, drawn so that it sits in the middle of the box at
+// every size (a typed "X" follows the font's rounded metrics). Same markup as
+// the "cross" template of the PDF.
+function PrintCross(): React.JSX.Element {
+  return (
+    <svg className="work-order-print-cross" viewBox="0 0 10 10" aria-hidden="true">
+      <path d="M1.6 1.6 8.4 8.4M8.4 1.6 1.6 8.4" />
+    </svg>
+  );
+}
+
 function PrintCheckBox({ checked }: { checked: boolean }): React.JSX.Element {
   return (
     <span className="work-order-print-checkbox" aria-hidden="true">
-      {checked ? "X" : ""}
+      {checked && <PrintCross />}
     </span>
   );
 }
@@ -390,14 +456,28 @@ export function WorkOrderPrintSheet({
   order,
   locations = [],
   customer = null,
+  layout: layoutOverride,
+  screen = false,
 }: {
   order: WorkOrder;
   locations?: Location[];
   /** Registry client behind the order, for the PIB / matični broj line. */
   customer?: Customer | null;
+  /**
+   * Draws the sheet from this layout instead of the organization's stored one
+   * (the layout editor previews unsaved arrangements); `null` forces the
+   * built-in sheet.
+   */
+  layout?: PrintLayout | null;
+  /** Shows the sheet on screen too (the layout editor); otherwise print only. */
+  screen?: boolean;
 }): React.JSX.Element {
   const { t } = useTranslation();
-  const { pdfSections, billingDefaults, printItemColumns } = useOrganization();
+  const { pdfSections, billingDefaults, printItemColumns, printLayout } =
+    useOrganization();
+  // An organization's own arrangement (D-031) replaces the built-in sheet; the
+  // API's PDF template makes the same choice from the same stored value.
+  const layout = layoutOverride === undefined ? (printLayout ?? null) : layoutOverride;
   const { values: enumValues } = useEnumValues();
   const descriptionLines = buildPrintDescriptionLines(order);
   const descriptionColumns = printDescriptionColumns(descriptionLines.length);
@@ -413,6 +493,7 @@ export function WorkOrderPrintSheet({
     order.isPaid,
   );
   const noteLines = buildPrintNoteLines(order);
+  const finishingLines = buildPrintFinishingLines(order);
   const shippingAddress = resolvePrintShippingAddress(order);
   const parcels = getPrintParcels(order.shipping);
   const clientAddress = resolvePrintClientAddress(order, locations);
@@ -429,227 +510,600 @@ export function WorkOrderPrintSheet({
   const descLinesRef = useRef<HTMLDivElement>(null);
   const itemsPanelRef = useRef<HTMLDivElement>(null);
   const itemLinesRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  const finishingPanelRef = useRef<HTMLDivElement>(null);
+  const finishingLinesRef = useRef<HTMLDivElement>(null);
+  const deliveryBoxRef = useRef<HTMLDivElement>(null);
+  const checkRowsRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  // Blocks of the organization's layout whose content does not fit even at
+  // the smallest font; they print in full on a continuation page.
+  const [overflowing, setOverflowing] = useState<readonly string[]>([]);
+  // How many trailing Stavke rows moved to the continuation page.
+  const [movedItems, setMovedItems] = useState(0);
+  // The DORADA box: always in the delivery column (blank for a pen when the
+  // order has no finishing note); as a row of the left stack only when filled.
+  const finishingBox = (
+    <div
+      className={cn(
+        "work-order-print-finishing",
+        !pdfSections.delivery && "work-order-print-finishing-solo",
+      )}
+      ref={finishingPanelRef}
+    >
+      <div className="work-order-print-label">{t("workOrders.print.finishing")}</div>
+      <div className="work-order-print-finishing-lines" ref={finishingLinesRef}>
+        {finishingLines.map((line, index) => (
+          <div key={index}>
+            <RichText text={line} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+  const fitSheet = useCallback(() => {
+    if (gridRef.current) {
+      // An organization's own layout: every block shrinks its marked content to
+      // its fixed box. Mirrors the grid branch of the PDF template's script.
+      const cut: string[] = [];
+      let moved = 0;
+      gridRef.current
+        .querySelectorAll<HTMLElement>(":scope > .work-order-print-block")
+        .forEach((block) => {
+          if (block.dataset.block === "items") {
+            moved = splitItemRows(
+              block,
+              block.querySelector<HTMLElement>(".work-order-print-job-lines"),
+            );
+            return;
+          }
+          fitPanelFont(block, block.querySelector<HTMLElement>("[data-print-fit]"));
+          // Only a block with a marker can continue; a single value (a date,
+          // the signature) just shrinks.
+          const continues =
+            block.querySelector(":scope > .work-order-print-more") !== null &&
+            block.scrollHeight > block.clientHeight;
+          block.toggleAttribute("data-overflow", continues);
+          if (continues && block.dataset.block) cut.push(block.dataset.block);
+        });
+      fitCellWidths(
+        gridRef.current.querySelector<HTMLElement>(".work-order-print-job-lines"),
+      );
+      setOverflowing((current) =>
+        current.length === cut.length && current.every((id, index) => id === cut[index])
+          ? current
+          : cut,
+      );
+      setMovedItems(moved);
+      return;
+    }
     fitPanelFont(descPanelRef.current, descLinesRef.current);
-    fitPanelFont(itemsPanelRef.current, itemLinesRef.current);
+    setMovedItems(splitItemRows(itemsPanelRef.current, itemLinesRef.current));
+    // A long checklist shrinks as a whole rather than squeezing its rows. It
+    // goes first: when it shrinks, the DORADA box above it grows.
+    fitPanelFont(deliveryBoxRef.current, checkRowsRef.current);
+    fitPanelFont(finishingPanelRef.current, finishingLinesRef.current);
     // After the panel-level vertical fit, shrink any numeric cell whose value is
     // too wide for its fixed column.
     fitCellWidths(itemLinesRef.current);
+  }, []);
+  useLayoutEffect(() => {
+    fitSheet();
   });
-  return (
-    <section
-      aria-label={t("workOrders.print.ariaLabel", { order: order.orderNumber })}
-      className="work-order-print-sheet"
-    >
-      <h1 className="work-order-print-title">
-        {t("workOrders.print.title")}
-        {order.orderNumber && (
-          <span className="work-order-print-number">{order.orderNumber}</span>
-        )}
-      </h1>
-
-      {/* KLIJENT + dates and OPIS POSLA span the full sheet width, above the
-          two-column lower area (stavke/billing/notes beside the checklist). */}
-      <div className="work-order-print-top-grid">
-        <div className="work-order-print-client-box">
-          <div className="work-order-print-label">
-            {t("workOrders.print.client")}
-          </div>
-          <div className="work-order-print-client-name">
-            {uppercaseLine(order.clientName)}
-          </div>
-          {clientAddress && (
-            <div className="work-order-print-client-address">
-              {clientAddress}
-            </div>
-          )}
-          {(clientPib || clientMb) && (
-            <div className="work-order-print-client-ids">
-              {clientPib && (
-                <span>{t("workOrders.print.pib", { value: clientPib })}</span>
-              )}
-              {clientMb && (
-                <span>{t("workOrders.print.mb", { value: clientMb })}</span>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="work-order-print-issue-box">
-          <div className="work-order-print-issue-cell">
-            <div className="work-order-print-date">
-              {formatOptionalDate(order.issueDate)}
-            </div>
-            <div className="work-order-print-label">
-              {t("workOrders.print.issueDate")}
-            </div>
-          </div>
-          <div className="work-order-print-issue-cell">
-            <div className="work-order-print-date">
-              {formatOptionalDate(plannedDate)}
-            </div>
-            <div className="work-order-print-label">
-              {t("workOrders.print.plannedDate")}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="work-order-print-job-description" ref={descPanelRef}>
-        <div className="work-order-print-panel-header work-order-print-panel-header-left">
-          <span className="work-order-print-panel-label">
-            {t("workOrders.print.jobDescription")}
-          </span>
-        </div>
-        <div
-          className={cn(
-            "work-order-print-description-lines",
-            descriptionColumns > 1 && "work-order-print-description-columns",
-          )}
-          style={descriptionColumns > 1 ? { columnCount: descriptionColumns } : undefined}
-          ref={descLinesRef}
-        >
-          {descriptionLines.length > 0
-            ? descriptionLines.map((line, index) => <div key={index}>{line}</div>)
-            : <div>{t("workOrders.print.noDescription")}</div>}
-        </div>
-      </div>
-
-      <div
-        className={cn(
-          "work-order-print-body",
-          !pdfSections.delivery && "work-order-print-body-solo",
-        )}
-      >
-        <div className="work-order-print-left-stack">
-          <div className="work-order-print-job-items" ref={itemsPanelRef}>
-            <div className="work-order-print-panel-header work-order-print-panel-header-left">
-              <span className="work-order-print-panel-label">
-                {t("workOrders.print.items")}
-              </span>
-            </div>
-            <div className="work-order-print-job-lines" ref={itemLinesRef}>
-              <table className="work-order-print-items-table">
-                <thead>
-                  <tr>
-                    <th className="work-order-print-col-name">
-                      {t("workOrders.print.itemsTable.name")}
-                    </th>
-                    {itemColumns.map((column) => (
-                      <th key={column} className="work-order-print-col-num">
-                        {printItemColumnLabel(column)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {itemRows.map((row, index) => (
-                    <tr key={`${index}-${row.name}`}>
-                      <td className="work-order-print-col-name">
-                        <span className="work-order-print-item-number">
-                          {index + 1}.
-                        </span>
-                        <span className="work-order-print-item-text">
-                          {row.name}
-                        </span>
-                      </td>
-                      {itemColumns.map((column) => (
-                        <td key={column} className="work-order-print-col-num">
-                          {printItemCell(row, column)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="work-order-print-job-footer">
-              {order.contactPerson && (
-                <div className="work-order-print-contact">
-                  {uppercaseLine(order.contactPerson)}
-                </div>
-              )}
-              {totalPrice && (
-                <div className="work-order-print-total">{totalPrice}</div>
-              )}
-            </div>
-          </div>
-
-          {pdfSections.billing && (
-            <div className="work-order-print-billing-box">
-              {billingRows.map((row) => (
-                <div className="work-order-print-billing-row" key={row.label}>
-                  <span>{row.label}</span>
-                  <span className="work-order-print-mark">
-                    {row.checked ? "X" : ""}
-                  </span>
-                </div>
+  // On the order page the sheet is hidden until the browser prints, and a
+  // hidden sheet measures nothing: fit again once the print styles apply.
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const printMedia = window.matchMedia("print");
+    // The continuation page has to be in the document before the browser
+    // lays the pages out, so its render cannot wait for the next tick.
+    const fitNow = (): void => flushSync(fitSheet);
+    printMedia.addEventListener("change", fitNow);
+    return () => printMedia.removeEventListener("change", fitNow);
+  }, [fitSheet]);
+  const title = (
+    <h1 className="work-order-print-title">
+      {t("workOrders.print.title")}
+      {order.orderNumber && (
+        <span className="work-order-print-number">{order.orderNumber}</span>
+      )}
+    </h1>
+  );
+  // The Stavke table from row `from` on: the whole of it on the sheet, the
+  // rows that moved on the continuation page.
+  const itemsTable = (from: number): React.JSX.Element => (
+    <table className="work-order-print-items-table">
+      <thead>
+        <tr>
+          <th className="work-order-print-col-name">
+            {t("workOrders.print.itemsTable.name")}
+          </th>
+          {itemColumns.map((column) => (
+            <th key={column} className="work-order-print-col-num">
+              {printItemColumnLabel(column)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {itemRows.slice(from).map((row, offset) => {
+          const index = from + offset;
+          return (
+            <tr key={`${index}-${row.name}`}>
+              <td className="work-order-print-col-name">
+                <span className="work-order-print-item-number">{index + 1}.</span>
+                <span className="work-order-print-item-text">
+                  <RichText text={row.name} />
+                </span>
+              </td>
+              {itemColumns.map((column) => (
+                <td key={column} className="work-order-print-col-num">
+                  {printItemCell(row, column)}
+                </td>
               ))}
-            </div>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+  // Says on the sheet how many rows moved; the fit pass shows and hides it.
+  const itemsNote = (
+    <div className="work-order-print-items-continued" hidden>
+      {t("workOrders.print.continuation.itemsMore", { count: movedItems })}
+    </div>
+  );
+  // The editor's preview is one page; everywhere else the sheet is printed.
+  const movedRows = screen ? 0 : Math.min(movedItems, Math.max(itemRows.length - 1, 0));
+  const itemsContinued = movedRows > 0 && (
+    <div className="work-order-print-continuation-lines">
+      {itemsTable(itemRows.length - movedRows)}
+    </div>
+  );
+  const continuationPage = (
+    sections: React.ReactNode,
+    onlyItems: boolean,
+  ): React.JSX.Element => (
+    <section className="work-order-print-continuation">
+      <div className="work-order-print-continuation-title">
+        <span>
+          {t("workOrders.print.title")} {order.orderNumber}
+        </span>
+        <span>
+          {t(
+            onlyItems
+              ? "workOrders.print.continuation.itemsTitle"
+              : "workOrders.print.continuation.title",
           )}
-
-          {/* The napomena box is not one of the section toggles: it is the only
-              destination for the order's free-text note, so it always renders
-              and the form always offers the field. */}
+        </span>
+      </div>
+      <div className="work-order-print-continuation-client">
+        {uppercaseLine(order.clientName)}
+      </div>
+      {sections}
+    </section>
+  );
+  if (layout) {
+    const blockContent: Record<PrintLayoutBlockId, React.ReactNode> = {
+      client: (
+        <>
+          <div className="work-order-print-label">{t("workOrders.print.client")}</div>
+          <div className="work-order-print-block-content" data-print-fit>
+            <div className="work-order-print-client-name">
+              {uppercaseLine(order.clientName)}
+            </div>
+            {clientAddress && (
+              <div className="work-order-print-client-address">{clientAddress}</div>
+            )}
+            {(clientPib || clientMb) && (
+              <div className="work-order-print-client-ids">
+                {clientPib && <span>{t("workOrders.print.pib", { value: clientPib })}</span>}
+                {clientMb && <span>{t("workOrders.print.mb", { value: clientMb })}</span>}
+              </div>
+            )}
+          </div>
+        </>
+      ),
+      issueDate: (
+        <>
+          <div className="work-order-print-date" data-print-fit>
+            {formatOptionalDate(order.issueDate)}
+          </div>
+          <div className="work-order-print-label">{t("workOrders.print.issueDate")}</div>
+        </>
+      ),
+      completionDate: (
+        <>
+          <div className="work-order-print-date" data-print-fit>
+            {formatOptionalDate(plannedDate)}
+          </div>
+          <div className="work-order-print-label">{t("workOrders.print.plannedDate")}</div>
+        </>
+      ),
+      description: (
+        <>
+          <div className="work-order-print-label">
+            {t("workOrders.print.jobDescription")}
+          </div>
           <div
             className={cn(
-              "work-order-print-notes-row",
-              !pdfSections.shippingAddress && "work-order-print-notes-row-solo",
+              "work-order-print-block-content",
+              descriptionColumns > 1 && "work-order-print-description-columns",
             )}
+            style={descriptionColumns > 1 ? { columnCount: descriptionColumns } : undefined}
+            data-print-fit
           >
-            <div className="work-order-print-note-box">
-              <div className="work-order-print-label">
-                {t("workOrders.print.note")}
-              </div>
-              <div className="work-order-print-note-lines">
-                {noteLines.length > 0
-                  ? noteLines.map((line) => <div key={line}>{line}</div>)
-                  : null}
-              </div>
-            </div>
-            {pdfSections.shippingAddress && (
-              <div className="work-order-print-address-box">
-                <div className="work-order-print-label">
-                  {t("workOrders.print.shipTo")}
-                </div>
-                {shippingAddress && (
-                  <div className="work-order-print-address">
-                    {shippingAddress}
-                  </div>
-                )}
-                {parcels && !pdfSections.delivery && (
-                  <PrintParcelsBox parcels={parcels} />
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {pdfSections.delivery && (
-          <div className="work-order-print-delivery-box">
-            {parcels && <PrintParcelsBox parcels={parcels} />}
-            <div className="work-order-print-delivery-spacer" />
-            {deliveryRows.map((row) => (
-              <div className="work-order-print-check-row" key={row.label}>
-                <span>{row.label}</span>
-                <PrintCheckBox checked={row.checked} />
+            {descriptionLines.map((line, index) => (
+              <div key={index}>
+                <RichText text={line} />
               </div>
             ))}
           </div>
-        )}
-      </div>
-
-      {pdfSections.signatures && (
-        <div className="work-order-print-signatures">
-          <div>
-            <div className="work-order-print-label work-order-print-align-right">
-              {t("workOrders.print.signatory")}
+        </>
+      ),
+      items: (
+        <>
+          <div className="work-order-print-label">{t("workOrders.print.items")}</div>
+          <div className="work-order-print-job-lines" data-print-fit>
+            {itemsTable(0)}
+          </div>
+          {itemsNote}
+          <div className="work-order-print-job-footer">
+            {order.contactPerson && (
+              <div className="work-order-print-contact">
+                {typedLine(order.contactPerson)}
+              </div>
+            )}
+            {totalPrice && <div className="work-order-print-total">{totalPrice}</div>}
+          </div>
+        </>
+      ),
+      billing: (
+        <div className="work-order-print-block-content" data-print-fit>
+          {billingRows.map((row) => (
+            <div className="work-order-print-billing-row" key={row.label}>
+              <span>{row.label}</span>
+              <span className="work-order-print-mark">{row.checked && <PrintCross />}</span>
             </div>
-            <div className="work-order-print-signature-value">
-              {order.executedBy ?? ""}
+          ))}
+        </div>
+      ),
+      finishing: (
+        <>
+          <div className="work-order-print-label">{t("workOrders.print.finishing")}</div>
+          <div className="work-order-print-block-content" data-print-fit>
+            {finishingLines.map((line, index) => (
+              <div key={index}>
+                <RichText text={line} />
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+      parcels: parcels ? (
+        <div className="work-order-print-block-content" data-print-fit>
+          <PrintParcelsBox parcels={parcels} />
+        </div>
+      ) : (
+        <div className="work-order-print-label">{t("workOrders.print.parcels")}</div>
+      ),
+      delivery: (
+        <div className="work-order-print-block-content" data-print-fit>
+          {deliveryRows.map((row) => (
+            <div className="work-order-print-check-row" key={row.label}>
+              <span>{row.label}</span>
+              <PrintCheckBox checked={row.checked} />
+            </div>
+          ))}
+        </div>
+      ),
+      note: (
+        <>
+          <div className="work-order-print-label">{t("workOrders.print.note")}</div>
+          <div className="work-order-print-block-content" data-print-fit>
+            {noteLines.map((line, index) => (
+              <div key={index}>
+                <RichText text={line} />
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+      shippingAddress: (
+        <>
+          <div className="work-order-print-label">{t("workOrders.print.shipTo")}</div>
+          <div className="work-order-print-block-content" data-print-fit>
+            {shippingAddress && <RichText text={shippingAddress} />}
+          </div>
+        </>
+      ),
+      signature: (
+        <div className="work-order-print-signature">
+          <div className="work-order-print-label work-order-print-align-right">
+            {t("workOrders.print.signatory")}
+          </div>
+          <div className="work-order-print-signature-value" data-print-fit>
+            {order.executedBy ?? ""}
+          </div>
+        </div>
+      ),
+    };
+    // The heading each block gets on the continuation page; a block without
+    // one (Stavke, dates, the signature) never continues from this sheet.
+    const continuationTitle: Partial<Record<PrintLayoutBlockId, string>> = {
+      client: t("workOrders.print.client"),
+      description: t("workOrders.print.jobDescription"),
+      billing: t("workOrders.print.continuation.billing"),
+      finishing: t("workOrders.print.finishing"),
+      parcels: t("workOrders.print.parcels"),
+      delivery: t("workOrders.print.continuation.delivery"),
+      note: t("workOrders.print.note"),
+      shippingAddress: t("workOrders.print.continuation.shippingAddress"),
+    };
+    const continued = screen
+      ? []
+      : layout.blocks.filter((block) =>
+          block.id === "items" ? movedRows > 0 : overflowing.includes(block.id),
+        );
+    const onlyItems = continued.length === 1 && continued[0].id === "items";
+    return (
+      <>
+        <section
+          aria-label={t("workOrders.print.ariaLabel", { order: order.orderNumber })}
+          className={cn(
+            "work-order-print-sheet work-order-print-sheet-grid",
+            screen && "work-order-print-sheet-screen",
+          )}
+        >
+          {title}
+          <div className="work-order-print-grid" ref={gridRef}>
+            {layout.blocks.map((block) => (
+              <div
+                key={block.id}
+                className={`work-order-print-block work-order-print-block-${block.id}`}
+                data-block={block.id}
+                style={printBlockStyle(block)}
+              >
+                {blockContent[block.id]}
+                {continuationTitle[block.id] && (
+                  <div
+                    className="work-order-print-more work-order-print-more-overlay"
+                    aria-hidden="true"
+                  >
+                    {t("workOrders.print.continuation.more")}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+        {continued.length > 0 &&
+          continuationPage(
+            continued.map((block) => (
+              <div
+                key={block.id}
+                className="work-order-print-continuation-section"
+                data-block={block.id}
+              >
+                {!onlyItems && (
+                  <div className="work-order-print-continuation-heading">
+                    {block.id === "items"
+                      ? t("workOrders.print.items")
+                      : continuationTitle[block.id]}
+                  </div>
+                )}
+                {block.id === "items" ? (
+                  itemsContinued
+                ) : (
+                  <div className={`work-order-print-block work-order-print-block-${block.id}`}>
+                    {blockContent[block.id]}
+                  </div>
+                )}
+              </div>
+            )),
+            onlyItems,
+          )}
+      </>
+    );
+  }
+  return (
+    <>
+      <section
+        aria-label={t("workOrders.print.ariaLabel", { order: order.orderNumber })}
+        className={cn("work-order-print-sheet", screen && "work-order-print-sheet-screen")}
+      >
+        {title}
+
+        {/* KLIJENT + dates and OPIS POSLA span the full sheet width, above the
+            two-column lower area (stavke/billing/notes beside the checklist). */}
+        <div className="work-order-print-top-grid">
+          <div className="work-order-print-client-box">
+            <div className="work-order-print-label">
+              {t("workOrders.print.client")}
+            </div>
+            <div className="work-order-print-client-name">
+              {uppercaseLine(order.clientName)}
+            </div>
+            {clientAddress && (
+              <div className="work-order-print-client-address">
+                {clientAddress}
+              </div>
+            )}
+            {(clientPib || clientMb) && (
+              <div className="work-order-print-client-ids">
+                {clientPib && (
+                  <span>{t("workOrders.print.pib", { value: clientPib })}</span>
+                )}
+                {clientMb && (
+                  <span>{t("workOrders.print.mb", { value: clientMb })}</span>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="work-order-print-issue-box">
+            <div className="work-order-print-issue-cell">
+              <div className="work-order-print-date">
+                {formatOptionalDate(order.issueDate)}
+              </div>
+              <div className="work-order-print-label">
+                {t("workOrders.print.issueDate")}
+              </div>
+            </div>
+            <div className="work-order-print-issue-cell">
+              <div className="work-order-print-date">
+                {formatOptionalDate(plannedDate)}
+              </div>
+              <div className="work-order-print-label">
+                {t("workOrders.print.plannedDate")}
+              </div>
             </div>
           </div>
         </div>
-      )}
-    </section>
+
+        <div className="work-order-print-job-description" ref={descPanelRef}>
+          <div className="work-order-print-panel-header work-order-print-panel-header-left">
+            <span className="work-order-print-panel-label">
+              {t("workOrders.print.jobDescription")}
+            </span>
+          </div>
+          <div
+            className={cn(
+              "work-order-print-description-lines",
+              descriptionColumns > 1 && "work-order-print-description-columns",
+            )}
+            style={descriptionColumns > 1 ? { columnCount: descriptionColumns } : undefined}
+            ref={descLinesRef}
+          >
+            {descriptionLines.length > 0
+              ? descriptionLines.map((line, index) => (
+                  <div key={index}>
+                    <RichText text={line} />
+                  </div>
+                ))
+              : <div>{t("workOrders.print.noDescription")}</div>}
+          </div>
+        </div>
+
+        <div
+          className={cn(
+            "work-order-print-body",
+            !pdfSections.delivery && "work-order-print-body-solo",
+          )}
+        >
+          <div className="work-order-print-left-stack">
+            <div className="work-order-print-job-items" ref={itemsPanelRef}>
+              <div className="work-order-print-panel-header work-order-print-panel-header-left">
+                <span className="work-order-print-panel-label">
+                  {t("workOrders.print.items")}
+                </span>
+              </div>
+              <div className="work-order-print-job-lines" ref={itemLinesRef}>
+                {itemsTable(0)}
+              </div>
+              {itemsNote}
+              <div className="work-order-print-job-footer">
+                {order.contactPerson && (
+                  <div className="work-order-print-contact">
+                    {typedLine(order.contactPerson)}
+                  </div>
+                )}
+                {totalPrice && (
+                  <div className="work-order-print-total">{totalPrice}</div>
+                )}
+              </div>
+            </div>
+
+            {pdfSections.billing && (
+              <div className="work-order-print-billing-box">
+                {billingRows.map((row) => (
+                  <div className="work-order-print-billing-row" key={row.label}>
+                    <span>{row.label}</span>
+                    <span className="work-order-print-mark">
+                      {row.checked && <PrintCross />}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {finishingLines.length > 0 && !pdfSections.delivery && finishingBox}
+
+            {/* The napomena box is not one of the section toggles: it is the only
+                destination for the order's free-text note, so it always renders
+                and the form always offers the field. */}
+            <div
+              className={cn(
+                "work-order-print-notes-row",
+                !pdfSections.shippingAddress && "work-order-print-notes-row-solo",
+              )}
+            >
+              <div className="work-order-print-note-box">
+                <div className="work-order-print-label">
+                  {t("workOrders.print.note")}
+                </div>
+                <div className="work-order-print-note-lines">
+                  {noteLines.length > 0
+                    ? noteLines.map((line, index) => (
+                        <div key={index}>
+                          <RichText text={line} />
+                        </div>
+                      ))
+                    : null}
+                </div>
+              </div>
+              {pdfSections.shippingAddress && (
+                <div className="work-order-print-address-box">
+                  <div className="work-order-print-label">
+                    {t("workOrders.print.shipTo")}
+                  </div>
+                  {shippingAddress && (
+                    <div className="work-order-print-address">
+                      <RichText text={shippingAddress} />
+                    </div>
+                  )}
+                  {parcels && !pdfSections.delivery && (
+                    <PrintParcelsBox parcels={parcels} />
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {pdfSections.delivery && (
+            <div className="work-order-print-delivery-box" ref={deliveryBoxRef}>
+              {parcels && <PrintParcelsBox parcels={parcels} />}
+              {finishingBox}
+              <div className="work-order-print-check-rows" ref={checkRowsRef}>
+                {deliveryRows.map((row) => (
+                  <div className="work-order-print-check-row" key={row.label}>
+                    <span>{row.label}</span>
+                    <PrintCheckBox checked={row.checked} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {pdfSections.signatures && (
+          <div className="work-order-print-signatures">
+            <div>
+              <div className="work-order-print-label work-order-print-align-right">
+                {t("workOrders.print.signatory")}
+              </div>
+              <div className="work-order-print-signature-value">
+                {order.executedBy ?? ""}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+      {itemsContinued &&
+        continuationPage(
+          <div className="work-order-print-continuation-section" data-block="items">
+            {itemsContinued}
+          </div>,
+          true,
+        )}
+    </>
   );
 }

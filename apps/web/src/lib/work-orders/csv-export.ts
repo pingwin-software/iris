@@ -5,6 +5,7 @@
 // builds the real export (iris-api store.WriteWorkOrdersCSV) over every
 // matching order; workOrdersToCsv is its in-browser twin for fixture mode.
 
+import { stripRichText } from "@/lib/rich-text";
 import type { WorkOrder } from "@/types/work-order";
 import {
   WORK_ORDER_COLUMNS,
@@ -26,7 +27,7 @@ function exportCellValue(order: WorkOrder, key: WorkOrderColumnKey): string {
     case "clientName":
       return order.clientName;
     case "jobDescription":
-      return order.jobDescription;
+      return stripRichText(order.jobDescription);
     case "assigned":
       return order.assignment.assignedTo ?? "";
     case "priority":

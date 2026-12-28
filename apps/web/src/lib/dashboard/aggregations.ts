@@ -1,3 +1,4 @@
+import { stripRichText } from '@/lib/rich-text'
 import type {
   AttentionSignal,
   AttentionSignalCounts,
@@ -103,7 +104,7 @@ function toAttentionOrder(order: WorkOrder): DashboardAttentionOrder {
   return {
     id: order.id,
     orderNumber: order.orderNumber,
-    jobDescription: order.jobDescription,
+    jobDescription: stripRichText(order.jobDescription),
     status: order.status,
     dueDate: order.dueDate,
   }

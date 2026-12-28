@@ -11,6 +11,7 @@ import {
   type OrganizationModules,
   type PDFSections,
   type PrintItemColumn,
+  type PrintLayout,
   type PriorityDefaults,
   type SellerIdentity,
 } from '@/types/settings'
@@ -36,6 +37,13 @@ export interface OrganizationContextValue {
   printItemColumns: PrintItemColumn[]
   /** Updates the in-memory line-item column order after a successful save. */
   setPrintItemColumns: (printItemColumns: PrintItemColumn[]) => void
+  /**
+   * The organization's own arrangement of the printed work order, or null
+   * while the built-in sheet is in use (D-031).
+   */
+  printLayout: PrintLayout | null
+  /** Updates the in-memory print layout after a successful save. */
+  setPrintLayout: (printLayout: PrintLayout | null) => void
   /** Whether the work-order form exposes the extra shipping/handling fields. */
   showShippingOptions: boolean
   /** Updates the in-memory shipping-options toggle after a successful save. */
@@ -62,6 +70,8 @@ export const OrganizationContext = createContext<OrganizationContextValue>({
   setPriorityDefaults: () => {},
   printItemColumns: DEFAULT_PRINT_ITEM_COLUMNS,
   setPrintItemColumns: () => {},
+  printLayout: null,
+  setPrintLayout: () => {},
   showShippingOptions: DEFAULT_SHOW_SHIPPING_OPTIONS,
   setShowShippingOptions: () => {},
   sellerIdentity: null,

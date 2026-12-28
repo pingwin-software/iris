@@ -523,6 +523,12 @@
   display: none;
 }
 
+/* Shows the sheet on screen (the layout editor). Everywhere else it exists
+   only for the browser's print. */
+.work-order-print-sheet-screen {
+  display: flex;
+}
+
 @media print {
   @page {
     size: A4;
@@ -558,485 +564,875 @@
 
   .work-order-print-sheet {
     display: flex !important;
-    flex-direction: column;
-    box-sizing: border-box;
-    width: 194mm;
-    height: 275mm;
-    max-height: 275mm;
-    margin: 0 auto;
-    overflow: hidden;
-    page-break-after: avoid;
-    page-break-inside: avoid;
-    break-inside: avoid;
-    background: #fff !important;
-    color: #000 !important;
-    font-family: Arial, Helvetica, sans-serif;
-    line-height: 1.12;
   }
 
-  .work-order-print-sheet *,
-  .work-order-print-sheet *::before,
-  .work-order-print-sheet *::after {
-    box-sizing: border-box;
-    background-color: #fff !important;
-    color: #000 !important;
-    border-color: #000 !important;
-    font-family: Arial, Helvetica, sans-serif !important;
-    font-feature-settings: normal !important;
-    font-variant-numeric: normal !important;
-    -webkit-font-smoothing: auto !important;
-    -moz-osx-font-smoothing: auto !important;
-  }
-
-  .work-order-print-title {
-    position: relative;
-    margin: 0;
-    flex: 0 0 auto;
-    border-bottom: 2px solid #000;
-    padding: 0 0 2mm;
-    text-align: center;
-    font-size: 32px;
-    font-weight: 800;
-    letter-spacing: 0;
-  }
-
-  .work-order-print-number {
-    position: absolute;
-    top: 0;
-    right: 0;
-    border: 1px solid #000;
-    padding: 1mm 2.5mm;
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: 0;
-    white-space: nowrap;
-  }
-
-  /* The lower area of the nalog: a left stack (stavke, billing, notes) beside
-     the delivery checklist, which sits bottom-aligned in its right column. The
-     KLIJENT/dates row and OPIS POSLA render full width above this. */
-  .work-order-print-body {
-    display: flex;
-    align-items: stretch;
-    flex: 1 1 auto;
-    min-height: 0;
-    border-bottom: 2px solid #000;
-  }
-
-  .work-order-print-left-stack {
-    display: flex;
-    flex: 1 1 auto;
-    min-width: 0;
-    min-height: 0;
-    flex-direction: column;
-  }
-
-  .work-order-print-top-grid {
-    display: grid;
-    grid-template-columns: 1fr 45mm;
-    flex: 0 0 auto;
-    border-bottom: 1px solid #000;
-  }
-
-  .work-order-print-client-box,
-  .work-order-print-issue-box {
-    min-height: 20mm;
-  }
-
-  .work-order-print-client-box {
-    border-right: 1px solid #000;
-  }
-
-  .work-order-print-label {
-    font-size: 10px;
-    font-weight: 500;
-    letter-spacing: 0;
-  }
-
-  .work-order-print-client-box .work-order-print-label {
-    padding: 2mm 3mm 0;
-  }
-
-  .work-order-print-client-name {
-    padding: 2mm 3mm 0;
-    font-size: 22px;
-    font-weight: 800;
-    line-height: 1.1;
-    overflow-wrap: anywhere;
-  }
-
-  .work-order-print-client-address {
-    padding: 0.5mm 3mm 3mm;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.15;
-    overflow-wrap: anywhere;
-  }
-
-  .work-order-print-client-ids {
-    display: flex;
-    gap: 4mm;
-    padding: 0 3mm 3mm;
-    font-size: 11px;
-    font-weight: 500;
-    line-height: 1.15;
-    overflow-wrap: anywhere;
-  }
-
-  /* With the firm identifiers below it, the address stops carrying the box's
-     bottom padding so address and PIB/MB read as one block. */
-  .work-order-print-client-address:has(+ .work-order-print-client-ids) {
-    padding-bottom: 0.5mm;
-  }
-
-
-  .work-order-print-issue-box {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .work-order-print-issue-cell {
-    flex: 1 1 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1.5mm;
-    padding: 2mm 0;
-    text-align: center;
-  }
-
-  .work-order-print-issue-cell + .work-order-print-issue-cell {
-    border-top: 1px solid #000;
-  }
-
-  .work-order-print-date {
-    font-size: 23px;
-    font-weight: 700;
-    letter-spacing: 0;
-  }
-
-  /* Opis posla renders full width above the two-column lower area. It sizes to
-     its content, capped by max-height; the auto-fit script shrinks the text to
-     fit that cap when the description is long. */
-  .work-order-print-job-description {
-    display: flex;
-    flex: 0 0 auto;
-    max-height: 48mm;
-    flex-direction: column;
-    overflow: hidden;
-    border-bottom: 2px solid #000;
-    padding: 2mm 4mm 3mm;
-  }
-
-  .work-order-print-description-lines {
-    font-size: 24px;
-    font-weight: 400;
-    line-height: 1.22;
-    overflow-wrap: anywhere;
-  }
-
-  /* A product list typed into the opis posla is set in columns (count set
-     inline) with a bullet per entry, so it fits the panel at a legible size. */
-  .work-order-print-description-columns {
-    column-gap: 6mm;
-  }
-
-  .work-order-print-description-columns > div {
-    break-inside: avoid;
-    padding-left: 0.9em;
-    text-indent: -0.9em;
-  }
-
-  .work-order-print-description-columns > div::before {
-    content: "• ";
-  }
-
-  .work-order-print-job-items {
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-    flex-direction: column;
-    padding: 2mm 4mm 3mm;
-  }
-
-  /* Panel corner labels: OPIS POSLA and STAVKE, both top-left, with a gap below
-     so the content does not crowd the label. */
-  .work-order-print-panel-header {
-    display: flex;
-    margin-bottom: 2.5mm;
-  }
-
-  .work-order-print-panel-header-left {
-    justify-content: flex-start;
-  }
-
-  .work-order-print-panel-label {
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0;
-  }
-
-  .work-order-print-job-lines {
-    font-size: 24px;
-    font-weight: 400;
-    line-height: 1.22;
-    overflow-wrap: anywhere;
-  }
-
-  /* Stavke render as a table: an enumerated name column plus selling price,
-     quantity, and line-total columns. Fixed layout keeps the columns from
-     collapsing; collapsed borders keep the row separators aligned. */
-  .work-order-print-items-table {
-    width: 100%;
-    border-collapse: collapse;
-    table-layout: fixed;
-  }
-
-  .work-order-print-items-table th,
-  .work-order-print-items-table td {
-    padding: 1.8mm 0;
-    vertical-align: baseline;
-  }
-
-  /* Separators run between rows only (header underline + a rule above each item),
-     so the last item has no trailing line doubling up with the total's border. */
-  .work-order-print-items-table tbody td {
-    border-top: 1px solid #000;
-  }
-
-  /* Column header row: small labels so it does not eat the item rows' height. */
-  .work-order-print-items-table thead th {
-    padding-top: 0;
-    border-bottom: 1px solid #000;
-    font-size: 11px;
-    font-weight: 500;
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  .work-order-print-items-table thead th.work-order-print-col-name {
-    text-align: left;
-  }
-
-  /* The name column keeps the remaining width (no explicit width in a fixed
-     table = leftover space) and wraps long names. */
-  .work-order-print-col-name {
-    text-align: left;
-    overflow-wrap: anywhere;
-  }
-
-  /* Numeric columns: fixed width, right-aligned, with a left gutter so figures
-     never touch the previous column. Scoped under the table so this padding wins
-     over the shared cell-padding shorthand above. */
-  .work-order-print-items-table .work-order-print-col-num {
-    width: 30mm;
-    padding-left: 3mm;
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  .work-order-print-item-number {
-    font-weight: 700;
-  }
-
-  .work-order-print-item-text {
-    padding-left: 1.5mm;
-  }
-
-  .work-order-print-job-footer {
-    margin-top: auto;
-  }
-
-  .work-order-print-contact {
-    font-size: 25px;
-    font-weight: 800;
-    line-height: 1.1;
-    overflow-wrap: anywhere;
-  }
-
-  .work-order-print-total {
-    margin-top: 3mm;
-    border-top: 2px solid #000;
-    padding-top: 2mm;
-    font-size: 26px;
-    font-weight: 800;
-    letter-spacing: 0;
-    overflow-wrap: anywhere;
-  }
-
-  /* The delivery checklist keeps its right-hand column but its rows are pinned
-     to the bottom of the column, leaving the freed space at the top. */
-  .work-order-print-delivery-box {
-    display: flex;
-    flex: 0 0 55mm;
-    min-height: 0;
-    min-width: 0;
-    flex-direction: column;
-    justify-content: flex-end;
-    border-left: 1px solid #000;
-  }
-
-  .work-order-print-check-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 10mm;
-    align-items: center;
-    width: 100%;
-    min-height: 8.5mm;
-    border-bottom: 1px solid #000;
-    padding-left: 2mm;
-    font-size: 15px;
-    font-weight: 500;
-    line-height: 1.05;
-    overflow-wrap: anywhere;
-  }
-
-  .work-order-print-checkbox {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 6mm;
-    height: 6mm;
-    margin: 0 auto;
-    border: 1px solid #000;
-    font-size: 21px;
-    font-weight: 900;
-    line-height: 1;
-  }
-
-  .work-order-print-billing-box {
-    display: grid;
-    grid-template-columns: 50mm 55mm;
-    align-content: center;
-    justify-content: start;
-    flex: 0 0 auto;
-    min-height: 22mm;
-    border-top: 2px solid #000;
-    padding: 2mm 2mm 2mm 5mm;
-  }
-
-  .work-order-print-billing-row {
-    display: contents;
-    font-size: 21px;
-    font-weight: 800;
-    line-height: 1.25;
-  }
-
-  .work-order-print-billing-row > span:first-child {
-    display: flex;
-    align-items: center;
-  }
-
-  .work-order-print-mark {
-    min-height: 6.5mm;
-    margin: 0.5mm 0;
-    border: 1px solid #000;
-    padding-left: 2mm;
-    font-size: 25px;
-    line-height: 1.05;
-  }
-
-  .work-order-print-notes-row {
-    display: grid;
-    grid-template-columns: 78mm 1fr;
-    flex: 0 0 auto;
-    min-height: 26mm;
-    border-top: 2px solid #000;
-  }
-
-  /* The napomena box always renders; when the shipping address beside it is
-     switched off, it takes the full row width and drops its divider. */
-  .work-order-print-notes-row-solo {
-    grid-template-columns: 1fr;
-  }
-
-  .work-order-print-notes-row-solo .work-order-print-note-box {
-    border-right: 0;
-  }
-
-  .work-order-print-note-box,
-  .work-order-print-address-box {
-    padding: 2mm 3mm;
-  }
-
-  .work-order-print-note-box {
-    border-right: 1px solid #000;
-  }
-
-  .work-order-print-note-lines,
-  .work-order-print-address {
-    margin-top: 3mm;
-    font-size: 23px;
-    font-weight: 800;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-  }
-
-  /* The PAKETI box sits in the otherwise empty top of the delivery column. */
-  .work-order-print-parcels {
-    padding: 2mm 3mm;
-    font-size: 14px;
-    font-weight: 800;
-    line-height: 1.35;
-    border-bottom: 1px solid #000;
-    overflow-wrap: anywhere;
-  }
-
-  .work-order-print-address-box .work-order-print-parcels {
-    margin-top: 2mm;
-    padding: 0;
-    border-bottom: 0;
-  }
-
-  .work-order-print-parcels-count {
-    margin-top: 1mm;
-    font-size: 18px;
-  }
-
-  .work-order-print-parcels-list {
-    margin: 1mm 0;
-  }
-
-  .work-order-print-parcels-summary {
-    margin-top: 1mm;
-  }
-
-  /* Nothing entered: room to write the count and weights in by pen. */
-  .work-order-print-parcels-blank {
-    line-height: 2.1;
-  }
-
-  .work-order-print-delivery-spacer {
-    flex: 1 1 auto;
-  }
-
-  .work-order-print-signatures {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    flex: 0 0 auto;
-    gap: 24mm;
-    padding: 3mm 3mm 0;
-  }
-
-  /* A single merged signatory field, pinned to the bottom-right column. */
-  .work-order-print-signatures > div {
-    grid-column: 2;
-  }
-
-  .work-order-print-align-right {
-    text-align: right;
-  }
-
-  .work-order-print-signature-value {
-    min-height: 10mm;
-    border-bottom: 1px solid #000;
-    padding-top: 2mm;
-    text-align: center;
-    font-size: 21px;
-    font-style: italic;
-    line-height: 1;
+  .work-order-print-continuation {
+    display: block !important;
+  }
+
+  /* The app shell is a fixed box the height of the window, and it clips what
+     lies below. A sheet that goes to print needs ordinary page flow, or its
+     continuation page is lost: every box around the sheet becomes a plain
+     block, and whatever stands beside them (top bar, menu, notices, dialogs)
+     stays off the paper. The editor's preview (-screen) is not printed. */
+  body:has(.work-order-print-sheet:not(.work-order-print-sheet-screen))
+    *:has(.work-order-print-sheet) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    border: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+  }
+
+  body:has(.work-order-print-sheet:not(.work-order-print-sheet-screen))
+    > *:not(:has(.work-order-print-sheet)),
+  body:has(.work-order-print-sheet:not(.work-order-print-sheet-screen))
+    *:has(.work-order-print-sheet)
+    > *:not(:has(.work-order-print-sheet)):not(.work-order-print-sheet):not(
+      .work-order-print-continuation
+    ) {
+    display: none !important;
   }
 }
+
+/* The printed work order. These rules are not print-only, so the sheet can
+   also be drawn on screen; the page-level print rules are in the block above. */
+.work-order-print-sheet {
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 194mm;
+  height: 275mm;
+  max-height: 275mm;
+  margin: 0 auto;
+  overflow: hidden;
+  page-break-after: avoid;
+  page-break-inside: avoid;
+  break-inside: avoid;
+  background: #fff !important;
+  color: #000 !important;
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.12;
+}
+
+.work-order-print-sheet *,
+.work-order-print-sheet *::before,
+.work-order-print-sheet *::after,
+.work-order-print-continuation *,
+.work-order-print-continuation *::before,
+.work-order-print-continuation *::after {
+  box-sizing: border-box;
+  background-color: #fff !important;
+  color: #000 !important;
+  border-color: #000 !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-feature-settings: normal !important;
+  font-variant-numeric: normal !important;
+  -webkit-font-smoothing: auto !important;
+  -moz-osx-font-smoothing: auto !important;
+}
+
+/* The page after the sheet: the blocks of an organization's layout whose
+   content did not fit, in full (the PDF template has the same page). Like the
+   sheet it exists only for the browser's print. */
+.work-order-print-continuation {
+  display: none;
+  box-sizing: border-box;
+  width: 194mm;
+  margin: 0 auto;
+  break-before: page;
+  page-break-before: always;
+  padding-top: 2mm;
+  background: #fff !important;
+  color: #000 !important;
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.12;
+}
+
+.work-order-print-continuation-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4mm;
+  margin-bottom: 3mm;
+  border-bottom: 2px solid #000;
+  padding-bottom: 2mm;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.work-order-print-continuation-client {
+  margin-bottom: 4mm;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Stavke that do not fit the sheet even at the smallest font: the rows that
+   moved to the continuation page, and the note on the sheet saying how many.
+   The note keeps its height while empty, so the fit pass measures it right. */
+.work-order-print-items-continued {
+  flex: 0 0 auto;
+  min-height: 1.2em;
+  margin-top: 1.5mm;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.work-order-print-continuation-lines {
+  font-size: 11px;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+
+.work-order-print-continuation .work-order-print-items-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.work-order-print-title {
+  position: relative;
+  margin: 0;
+  flex: 0 0 auto;
+  border-bottom: 2px solid #000;
+  padding: 0 0 2mm;
+  text-align: center;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.work-order-print-number {
+  position: absolute;
+  top: 0;
+  right: 0;
+  border: 1px solid #000;
+  padding: 1mm 2.5mm;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* The lower area of the nalog: a left stack (stavke, billing, notes) beside
+   the delivery checklist, which sits bottom-aligned in its right column. The
+   KLIJENT/dates row and OPIS POSLA render full width above this. */
+.work-order-print-body {
+  display: flex;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-bottom: 2px solid #000;
+}
+
+.work-order-print-left-stack {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.work-order-print-top-grid {
+  display: grid;
+  grid-template-columns: 1fr 45mm;
+  flex: 0 0 auto;
+  border-bottom: 1px solid #000;
+}
+
+.work-order-print-client-box,
+.work-order-print-issue-box {
+  min-height: 20mm;
+}
+
+.work-order-print-client-box {
+  border-right: 1px solid #000;
+}
+
+.work-order-print-label {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.work-order-print-client-box .work-order-print-label {
+  padding: 2mm 3mm 0;
+}
+
+.work-order-print-client-name {
+  padding: 2mm 3mm 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.work-order-print-client-address {
+  padding: 0.5mm 3mm 3mm;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.work-order-print-client-ids {
+  display: flex;
+  gap: 4mm;
+  padding: 0 3mm 3mm;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+/* With the firm identifiers below it, the address stops carrying the box's
+   bottom padding so address and PIB/MB read as one block. */
+.work-order-print-client-address:has(+ .work-order-print-client-ids) {
+  padding-bottom: 0.5mm;
+}
+
+
+.work-order-print-issue-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.work-order-print-issue-cell {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5mm;
+  padding: 2mm 0;
+  text-align: center;
+}
+
+.work-order-print-issue-cell + .work-order-print-issue-cell {
+  border-top: 1px solid #000;
+}
+
+.work-order-print-date {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* Opis posla renders full width above the two-column lower area. It sizes to
+   its content, capped by max-height; the auto-fit script shrinks the text to
+   fit that cap when the description is long. */
+.work-order-print-job-description {
+  display: flex;
+  flex: 0 0 auto;
+  max-height: 48mm;
+  flex-direction: column;
+  overflow: hidden;
+  border-bottom: 2px solid #000;
+  padding: 2mm 4mm 3mm;
+}
+
+.work-order-print-description-lines {
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+
+/* A product list typed into the opis posla is set in columns (count set
+   inline) with a bullet per entry, so it fits the panel at a legible size. */
+.work-order-print-description-columns {
+  column-gap: 6mm;
+}
+
+.work-order-print-description-columns > div {
+  break-inside: avoid;
+  padding-left: 0.9em;
+  text-indent: -0.9em;
+}
+
+.work-order-print-description-columns > div::before {
+  content: "• ";
+}
+
+.work-order-print-job-items {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  padding: 2mm 4mm 3mm;
+}
+
+/* Panel corner labels: OPIS POSLA and STAVKE, both top-left, with a gap below
+   so the content does not crowd the label. */
+.work-order-print-panel-header {
+  display: flex;
+  margin-bottom: 2.5mm;
+}
+
+.work-order-print-panel-header-left {
+  justify-content: flex-start;
+}
+
+.work-order-print-panel-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.work-order-print-job-lines {
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+
+/* Stavke render as a table: an enumerated name column plus selling price,
+   quantity, and line-total columns. Fixed layout keeps the columns from
+   collapsing; collapsed borders keep the row separators aligned. */
+.work-order-print-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+/* Row padding is relative to the font so it shrinks with the auto-fit. */
+.work-order-print-items-table th,
+.work-order-print-items-table td {
+  padding: 0.28em 0;
+  vertical-align: baseline;
+}
+
+/* Separators run between rows only (header underline + a rule above each item),
+   so the last item has no trailing line doubling up with the total's border. */
+.work-order-print-items-table tbody td {
+  border-top: 1px solid #000;
+}
+
+/* Column header row: small labels so it does not eat the item rows' height. */
+.work-order-print-items-table thead th {
+  padding-top: 0;
+  border-bottom: 1px solid #000;
+  font-size: 11px;
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.work-order-print-items-table thead th.work-order-print-col-name {
+  text-align: left;
+}
+
+/* The name column keeps the remaining width (no explicit width in a fixed
+   table = leftover space) and wraps long names. */
+.work-order-print-col-name {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* Numeric columns: fixed width, right-aligned, with a left gutter so figures
+   never touch the previous column. Scoped under the table so this padding wins
+   over the shared cell-padding shorthand above. */
+.work-order-print-items-table .work-order-print-col-num {
+  width: 25mm;
+  padding-left: 3mm;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.work-order-print-item-number {
+  font-weight: 700;
+}
+
+.work-order-print-item-text {
+  padding-left: 1.5mm;
+}
+
+.work-order-print-job-footer {
+  margin-top: auto;
+}
+
+.work-order-print-contact {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.work-order-print-total {
+  margin-top: 3mm;
+  border-top: 2px solid #000;
+  padding-top: 2mm;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The delivery checklist keeps its right-hand column; the DORADA box above
+   it takes the free height, which pins the rows to the bottom. Packing from
+   the top (no flex-end) keeps any overflow at the bottom edge, where the
+   fit script can measure it and shrink the list. */
+.work-order-print-delivery-box {
+  display: flex;
+  flex: 0 0 55mm;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  border-left: 1px solid #000;
+}
+
+/* The checklist rows share one font size (set on this wrapper) and are sized
+   in em of it, so the fit script can shrink a long list as a whole. Rows keep
+   the height their label needs: a three-line label is never squeezed. */
+.work-order-print-check-rows {
+  flex: 0 0 auto;
+  font-size: 15px;
+}
+
+.work-order-print-check-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10mm;
+  align-items: center;
+  width: 100%;
+  min-height: 2.15em;
+  border-bottom: 1px solid #000;
+  padding: 0.15em 0 0.15em 2mm;
+  font-size: 1em;
+  font-weight: 500;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+/* The box is about 1.5 times the row's font. Its tick is drawn, not typed:
+   a letter sits where the font's rounded metrics put it, which in a long
+   list shrunk to fit is against the top of the box. */
+.work-order-print-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin: 0 auto;
+  border: 1px solid #000;
+  font-size: 1.16em;
+}
+
+.work-order-print-cross {
+  display: block;
+  flex: 0 0 auto;
+  width: 0.8em;
+  height: 0.8em;
+  overflow: visible;
+  fill: none;
+  stroke: #000;
+  stroke-width: 1.7;
+}
+
+.work-order-print-billing-box {
+  display: grid;
+  grid-template-columns: 50mm auto;
+  align-content: center;
+  justify-content: start;
+  flex: 0 0 auto;
+  min-height: 19mm;
+  border-top: 2px solid #000;
+  padding: 2mm 2mm 2mm 5mm;
+}
+
+.work-order-print-billing-row {
+  display: contents;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.work-order-print-billing-row > span:first-child {
+  display: flex;
+  align-items: center;
+}
+
+/* The box of a document type: a small square like the delivery list's, not a
+   box as wide as a line. */
+.work-order-print-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 5.5mm;
+  height: 5.5mm;
+  margin: 0.5mm 0;
+  border: 1px solid #000;
+  font-size: 16px;
+}
+
+.work-order-print-notes-row {
+  display: grid;
+  grid-template-columns: 78mm 1fr;
+  flex: 0 0 auto;
+  min-height: 24mm;
+  border-top: 2px solid #000;
+}
+
+/* The napomena box always renders; when the shipping address beside it is
+   switched off, it takes the full row width and drops its divider. */
+.work-order-print-notes-row-solo {
+  grid-template-columns: 1fr;
+}
+
+.work-order-print-notes-row-solo .work-order-print-note-box {
+  border-right: 0;
+}
+
+.work-order-print-note-box,
+.work-order-print-address-box {
+  padding: 2mm 3mm;
+}
+
+.work-order-print-note-box {
+  border-right: 1px solid #000;
+}
+
+.work-order-print-note-lines,
+.work-order-print-address {
+  margin-top: 2mm;
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* The PAKETI box sits in the otherwise empty top of the delivery column. */
+.work-order-print-parcels {
+  padding: 2mm 3mm;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.35;
+  border-bottom: 1px solid #000;
+  overflow-wrap: anywhere;
+}
+
+.work-order-print-address-box .work-order-print-parcels {
+  margin-top: 2mm;
+  padding: 0;
+  border-bottom: 0;
+}
+
+.work-order-print-parcels-count {
+  margin-top: 1mm;
+  font-size: 18px;
+}
+
+.work-order-print-parcels-list {
+  margin: 1mm 0;
+}
+
+.work-order-print-parcels-summary {
+  margin-top: 1mm;
+}
+
+/* Nothing entered: room to write the count and weights in by pen. */
+.work-order-print-parcels-blank {
+  line-height: 2.1;
+}
+
+/* The DORADA box fills the free top of the delivery column, under PAKETI. Its
+   text shrinks to fit (auto-fit script), like opis posla and stavke. */
+.work-order-print-finishing {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 12mm;
+  flex-direction: column;
+  overflow: hidden;
+  border-bottom: 1px solid #000;
+  padding: 2mm 3mm;
+}
+
+/* With the delivery column switched off it is a row of the left stack, shown
+   only when there is something to finish. */
+.work-order-print-finishing-solo {
+  flex: 0 0 auto;
+  max-height: 30mm;
+  border-top: 2px solid #000;
+  border-bottom: 0;
+}
+
+.work-order-print-finishing-lines {
+  margin-top: 1.5mm;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* Text prints as typed; bold is whatever the operator marked. */
+.work-order-print-sheet strong {
+  font-weight: 800;
+}
+
+.work-order-print-signatures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: 0 0 auto;
+  gap: 24mm;
+  padding: 3mm 3mm 0;
+}
+
+/* A single merged signatory field, pinned to the bottom-right column. */
+.work-order-print-signatures > div {
+  grid-column: 2;
+}
+
+.work-order-print-align-right {
+  text-align: right;
+}
+
+.work-order-print-signature-value {
+  min-height: 10mm;
+  border-bottom: 1px solid #000;
+  padding-top: 2mm;
+  text-align: center;
+  font-size: 18px;
+  font-style: italic;
+  line-height: 1;
+}
+
+/* print-grid:start */
+/* The sheet drawn from an organization's own layout (D-031): one bordered
+   box per block on a 12 x 24 grid. This section is kept identical in
+   apps/web/src/assets/main.css and iris-api/internal/reports/work_order_pdf.go
+   (print-grid-css.test.ts compares them). Sizes inside a block are in em of
+   its [data-print-fit] element, so shrinking that one font size compresses
+   the whole block. */
+.work-order-print-sheet-grid .work-order-print-title {
+  border-bottom: 0;
+}
+
+.work-order-print-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: repeat(24, minmax(0, 1fr));
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 1px 1px 0;
+}
+
+/* Neighbors share one line: each block overlaps the next by its border. */
+.work-order-print-block {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 -1px -1px 0;
+  overflow: hidden;
+  border: 1px solid #000;
+  padding: 1.5mm 2.5mm;
+}
+
+.work-order-print-block > .work-order-print-label {
+  flex: 0 0 auto;
+  margin-bottom: 1mm;
+}
+
+.work-order-print-block-content {
+  min-width: 0;
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.work-order-print-block-client .work-order-print-block-content {
+  font-size: 22px;
+}
+
+.work-order-print-block .work-order-print-client-name {
+  padding: 0;
+  font-size: 1em;
+}
+
+.work-order-print-block .work-order-print-client-address {
+  padding: 0.5mm 0 0;
+  font-size: 0.55em;
+}
+
+.work-order-print-block .work-order-print-client-ids {
+  padding: 0.5mm 0 0;
+  font-size: 0.5em;
+}
+
+.work-order-print-block-issueDate,
+.work-order-print-block-completionDate {
+  align-items: center;
+  justify-content: center;
+  gap: 0.5mm;
+  padding: 0.5mm 1mm;
+  text-align: center;
+}
+
+.work-order-print-block-issueDate > .work-order-print-label,
+.work-order-print-block-completionDate > .work-order-print-label {
+  margin-bottom: 0;
+}
+
+.work-order-print-block-description .work-order-print-block-content {
+  font-size: 20px;
+  line-height: 1.22;
+}
+
+.work-order-print-block-items {
+  padding: 2mm 4mm;
+}
+
+.work-order-print-block-billing .work-order-print-block-content {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: auto auto;
+  align-content: center;
+  justify-content: start;
+  column-gap: 5mm;
+  font-size: 18px;
+}
+
+.work-order-print-block .work-order-print-billing-row {
+  font-size: 1em;
+}
+
+.work-order-print-block .work-order-print-mark {
+  width: 1.3em;
+  height: 1.3em;
+  margin: 0.1em 0;
+  font-size: 1em;
+}
+
+.work-order-print-block-finishing .work-order-print-block-content {
+  font-size: 16px;
+}
+
+.work-order-print-block-parcels .work-order-print-block-content {
+  font-size: 14px;
+}
+
+.work-order-print-block .work-order-print-parcels {
+  border-bottom: 0;
+  padding: 0;
+  font-size: 1em;
+}
+
+.work-order-print-block .work-order-print-parcels-count {
+  font-size: 1.3em;
+}
+
+.work-order-print-block-delivery {
+  padding: 0;
+}
+
+.work-order-print-block-delivery .work-order-print-block-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  font-size: 15px;
+}
+
+/* Rows share the spare height but never shrink below their label, so a
+   list that is too long overflows the block and the fit pass shrinks it. */
+.work-order-print-block .work-order-print-check-row {
+  flex: 1 0 auto;
+  min-height: 1.7em;
+  font-size: 1em;
+}
+
+.work-order-print-block .work-order-print-check-row:last-child {
+  border-bottom: 0;
+}
+
+.work-order-print-block-note .work-order-print-block-content,
+.work-order-print-block-shippingAddress .work-order-print-block-content {
+  font-size: 17px;
+}
+
+.work-order-print-block-signature {
+  align-items: flex-end;
+}
+
+/* Pinned to the bottom by an auto margin, not flex-end: content too tall for
+   the block then overflows downwards, where the fit pass measures it. */
+.work-order-print-signature {
+  width: 50%;
+  margin-top: auto;
+}
+
+.work-order-print-block .work-order-print-signature-value {
+  min-height: 1.6em;
+  padding-top: 0.3em;
+}
+
+/* Content that does not fit its block even at the smallest font: the block
+   keeps what fits and says that the rest is on the next page. */
+.work-order-print-more {
+  flex: 0 0 auto;
+  margin-top: auto;
+  padding: 0.5mm 1mm 0;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* The web sheet cannot cut its content back (React owns it), so its marker
+   lies over the block's last line instead of following the text. */
+.work-order-print-more-overlay {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  margin: 0;
+  padding: 0.5mm 2.5mm 1mm;
+  background: #fff;
+}
+
+.work-order-print-block[data-overflow] > .work-order-print-more-overlay {
+  display: block;
+}
+
+/* A block whose content did not fit (D-031): its heading, then the block
+   drawn again at its natural height with everything in it. */
+.work-order-print-continuation-section {
+  margin-bottom: 5mm;
+}
+
+.work-order-print-continuation-section * {
+  box-sizing: border-box;
+}
+
+.work-order-print-continuation-heading {
+  margin-bottom: 1.5mm;
+  font-size: 13px;
+  font-weight: 800;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.work-order-print-continuation-section .work-order-print-block {
+  margin: 0;
+  overflow: visible;
+}
+
+.work-order-print-continuation-section .work-order-print-label {
+  display: none;
+}
+
+.work-order-print-continuation-section .work-order-print-block-billing,
+.work-order-print-continuation-section .work-order-print-block-delivery,
+.work-order-print-continuation-section .work-order-print-block-parcels {
+  max-width: 90mm;
+}
+/* print-grid:end */
 
 /* Process graph editor (React Flow). The library's base stylesheet is
    unthemed; map its --xy-* variables onto the Iris tokens so light and dark

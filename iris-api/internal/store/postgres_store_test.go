@@ -49,6 +49,7 @@ func storeScenarios() []storeScenario {
 		{name: "AnnouncementsTargetAndWindow", run: scenarioAnnouncementsTargetAndWindow},
 		{name: "DeletedOrganizationKeepsImpersonationHistory", run: scenarioDeletedOrganizationKeepsImpersonationHistory},
 		{name: "FirmNameFallsBackToTenantName", run: scenarioFirmNameFallsBackToTenantName},
+		{name: "PrintLayoutSettings", run: scenarioPrintLayoutSettings},
 		{name: "SellerIdentityRoundTrip", run: scenarioSellerIdentityRoundTrip},
 	}
 }

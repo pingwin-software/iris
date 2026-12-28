@@ -13,7 +13,7 @@ import { EnumValuesSettings } from "@/components/settings/EnumValuesSettings";
 import { ListDensitySettings } from "@/components/settings/ListDensitySettings";
 import { OrganizationNameSettings } from "@/components/settings/OrganizationNameSettings";
 import { ProcessTemplatesSettings } from "@/components/settings/ProcessTemplatesSettings";
-import { PdfSectionsSettings } from "@/components/settings/PdfSectionsSettings";
+import { PrintLayoutSettings } from "@/components/settings/PrintLayoutSettings";
 import { PrintItemColumnsSettings } from "@/components/settings/PrintItemColumnsSettings";
 import { BillingDefaultsSettings } from "@/components/settings/BillingDefaultsSettings";
 import { PriorityDefaultsSettings } from "@/components/settings/PriorityDefaultsSettings";
@@ -262,7 +262,7 @@ export function SettingsPage(): React.JSX.Element {
 
           {isAdmin && <ShippingOptionsSettings />}
 
-          {isAdmin && <PdfSectionsSettings />}
+          {isAdmin && <PrintLayoutSettings />}
 
           {isAdmin && <PrintItemColumnsSettings />}
 

@@ -97,6 +97,42 @@ export interface SellerIdentity {
   email: string | null
 }
 
+/** The blocks of the printed work order an organization can arrange (D-031). */
+export type PrintLayoutBlockId =
+  | 'client'
+  | 'issueDate'
+  | 'completionDate'
+  | 'description'
+  | 'items'
+  | 'billing'
+  | 'finishing'
+  | 'parcels'
+  | 'delivery'
+  | 'note'
+  | 'shippingAddress'
+  | 'signature'
+
+/**
+ * One block placed on the sheet's 12 x 24 grid: `x`/`y` are the zero-based
+ * column and row of its top-left cell, `w`/`h` its size in cells.
+ */
+export interface PrintLayoutBlock {
+  id: PrintLayoutBlockId
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/**
+ * An organization's own arrangement of the printed work order. A block that is
+ * not listed is switched off. Rules, default and validation: `lib/print-layout.ts`.
+ */
+export interface PrintLayout {
+  version: number
+  blocks: PrintLayoutBlock[]
+}
+
 export interface OrganizationSettings {
   /** The shop's display name shown in the app branding. */
   firmName: string
@@ -111,6 +147,12 @@ export interface OrganizationSettings {
    * permutation of all three columns.
    */
   printItemColumns: PrintItemColumn[]
+  /**
+   * The organization's arrangement of the printed work order, or null while it
+   * has never saved one (the built-in sheet prints). In an update, null clears
+   * it and leaving the property out keeps it.
+   */
+  printLayout: PrintLayout | null
   /**
    * Whether the work-order form exposes the extra shipping/handling fields
    * (drives-out, wait-for-payment, packaging, labeling, fragile, signature,

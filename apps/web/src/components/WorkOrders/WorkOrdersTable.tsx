@@ -1,3 +1,4 @@
+import { stripRichText } from "@/lib/rich-text";
 import { memo, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { IrisBadge } from "@/components/WorkOrders/IrisBadge";
@@ -73,8 +74,8 @@ function renderColumnCell(
       return {
         className:
           "max-w-[220px] truncate px-4 text-[color:var(--iris-ink-soft)]",
-        content: order.jobDescription,
-        title: order.jobDescription,
+        content: stripRichText(order.jobDescription),
+        title: stripRichText(order.jobDescription),
       };
     case "assigned":
       return {

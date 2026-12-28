@@ -215,6 +215,8 @@ function JobJourneyChapter(): React.JSX.Element {
         (kod nas u Irisu, a može i da se odštampa) na kome piše sve što izvršilac treba da
         zna: za koga je, šta se tačno radi, od kog materijala, u kojoj meri, sa kojom
         doradom, ko radi i do kada. Ako nešto nije na nalogu, za proizvodnju to ne postoji.
+        Odštampan nalog staje na jedan list A4; ako ima toliko stavki da ne stanu, ostatak
+        ide na drugu stranu (<strong>Stavke (nastavak)</strong>), a na prvoj piše koliko ih je prešlo.
       </P>
       <H3>4. Priprema</H3>
       <P>
@@ -422,7 +424,8 @@ function WorkOrdersChapter(): React.JSX.Element {
         items={[
           { term: "Opis posla", body: "Kratko i jasno šta radimo, npr. „Vizit karte, 4/4, mat plastifikacija“. Ovo vidi i klijent preko javnog linka, pa piši pristojno." },
           { term: "Šifra proizvoda, gramatura, format", body: "Tehnički podaci za radionicu: koji papir, koje debljine, koje veličine." },
-          { term: "Dorada", body: "Sve što se radi posle glavnog dela posla: sečenje na meru, završna obrada, sklapanje, pakovanje." },
+          { term: "Dorada", body: "Sve što se radi posle glavnog dela posla: sečenje na meru, završna obrada, sklapanje, pakovanje. Upisuje se u polje Dorada na nalogu i štampa u odeljku DORADA desno, ispod paketa. Ako je prazno, odeljak ostaje za upis olovkom." },
+          { term: "Velika slova i podebljano", body: "Nalog se štampa kako je otkucan: mala slova ostaju mala, velika velika. Samo ime klijenta uvek ide velikim. U poljima Opis, Dorada, Napomena i Adresa za dostavu i u nazivu stavke, dok kucaš, iznad polja stoji mala traka: B podebljava označeni tekst (može i Ctrl+B), AA ga prebacuje u velika, a aa u mala slova. Podebljano se vidi samo na nalogu i na papiru; u listi naloga, u katalogu i u izvozu ide običan tekst." },
           { term: "Paketi i poštarina", body: "Kad se posao šalje, onaj ko pakuje robu upiše koliko paketa ide klijentu i koliko je težak svaki (dugme Dodaj paket), a po želji i okvirnu poštarinu. To se štampa na nalogu, u odeljku PAKETI desno, pa se odatle lako popuni specifikacija za Post Express. Ako ništa nije upisano, nalog koji se šalje i dalje ima taj odeljak, sa praznim linijama da se upiše olovkom." },
           { term: "Izvršilac", body: "Ko radi posao. Dok ga nema, nalog se na kontrolnoj tabli vodi kao „nedodeljen“." },
           { term: "Prioritet", body: "Nizak, normalan, visok ili hitno. Da li operater sme da ga menja, odlučuje administrator." },
@@ -437,6 +440,27 @@ function WorkOrdersChapter(): React.JSX.Element {
         Stavke su ono što se naplaćuje. Dodaješ ih iz kataloga, ili kao{" "}
         <Ui>Posebna usluga</Ui> / <Ui>Posebna roba</Ui> kad nečega nema u katalogu. Svaka
         stavka ima količinu, jedinicu mere i cenu, a cena naloga je njihov zbir.
+      </P>
+      <P>
+        Ispod stavki je obračun PDV-a: osnovica, PDV po stopi i ukupno sa PDV-om. Svaka
+        stavka pokazuje i svoj PDV. Sve se preračunava čim promeniš cenu ili količinu.
+        Posebne stavke idu po opštoj stopi (20%), a stavke iz kataloga po svojoj poreskoj
+        grupi.
+      </P>
+      <P>
+        Kad administrator na nalogu promeni cenu stavke iz kataloga i sačuva nalog, ta
+        cena odmah postaje nova prodajna cena u katalogu (kod otkupa se za artikle upisuje
+        cena bez PDV-a). Ako tu stavku imaju i drugi nalozi koji još nisu završeni, Iris
+        pita da li i njima da promeni cenu. Završeni i fakturisani nalozi se ne diraju.
+      </P>
+      <P>
+        Posebnu stavku kojoj administrator upiše cenu Iris pri čuvanju dodaje u katalog
+        (ili ažurira stavku istog naziva) i povezuje je sa nalogom. Kad cenu promeni
+        operater, katalog ostaje kakav je.
+      </P>
+      <P>
+        Naziv stavke iz kataloga na nalogu je link: svako može da ga otvori i vidi stavku u
+        katalogu.
       </P>
       <Callout kind="tip">
         Ako se nešto radi stalno, neka administrator to doda u katalog. Brže je za sve, a
@@ -616,7 +640,7 @@ function DashboardChapter(): React.JSX.Element {
           <><strong>Operativa</strong>: šta je za obradu, šta je nedodeljeno, i rokovi po klijentu od najhitnijeg.</>,
           <><strong>Zarada (marža)</strong>: prihod, trošak i zarada, posebno za usluge i za artikle, i po mesecima.</>,
           <><strong>Zarada po firmi</strong>: koji klijenti nam donose najviše, a ne samo koji najviše naručuju.</>,
-          <><strong>Zarada po stavci</strong>: na kojim uslugama i artiklima stvarno zarađujemo.</>,
+          <><strong>Zarada po stavci</strong>: na kojim uslugama i artiklima stvarno zarađujemo. Kad izaberete firmu, ispod se vide i svi njeni radni nalozi iz perioda, sa prihodom i zaradom po nalogu; klik na nalog ga otvara.</>,
           <><strong>Trendovi</strong>: prihod i broj naloga po mesecu, raspodela statusa, način isporuke, top klijenti.</>,
           <>Ako je uključen Magacin, i <strong>niske zalihe</strong>.</>,
         ]}
@@ -628,6 +652,12 @@ function DashboardChapter(): React.JSX.Element {
         nije upisan (npr. posebna usluga dodata ručno), nalog upada u listu{" "}
         <Ui>Čeka unos troška</Ui>, a broj takvih naloga stoji u meniju. To vidi samo
         administrator. Kad je lista prazna, brojevi o zaradi su pouzdani.
+      </P>
+      <P>
+        Kad treba popuniti mnogo naloga odjednom, dugme <Ui>Masovni unos troškova</Ui>{" "}
+        otvara sve stavke bez troška u jednoj tabeli. Trošak se upisuje po jedinici, a
+        stavke istog naziva mogu dobiti isti trošak odjednom. Prazna polja se mogu popuniti
+        i kao procenat cene (npr. 60%). Na kraju se sve čuva jednim klikom.
       </P>
     </>
   );
@@ -916,7 +946,7 @@ function AdminChapter(): React.JSX.Element {
         items={[
           { term: "Naziv firme", body: "Ime koje svi vide u zaglavlju aplikacije." },
           { term: "Logotip na prijavi", body: "Slika na stranici za prijavu vaše firme. PNG, JPEG ili WebP, do 512 KB." },
-          { term: "Sadržaj radnog naloga (PDF)", body: "Koje sekcije se vide na odštampanom nalogu: način isporuke, vrsta dokumenta, adresa za slanje, završetak posla, potpisi." },
+          { term: "Izgled naloga", body: "Raspored blokova na odštampanom nalogu. Otvara se pravi list naloga na kome blokove prevlačite, menjate im veličinu ili ih isključujete; „Vrati na podrazumevano“ vraća ugrađeni izgled. Kad sadržaj ne stane u blok ni najsitnijim slovima, na bloku piše „nastavak na sledećoj strani“, a ceo sadržaj tog bloka štampa se na drugoj strani pod njegovim naslovom. Uređuje se na računaru, a na papiru se ništa ne menja dok ne sačuvate." },
           { term: "Redosled kolona stavki", body: "Kojim redom idu kolone u tabeli stavki na odštampanom nalogu." },
           { term: "Tip dokumenta", body: "Podrazumevani način naplate za nove naloge: faktura, otkup ili profaktura." },
           { term: "Prioritet", body: "Podrazumevani prioritet i da li operater sme da ga menja." },

@@ -102,12 +102,50 @@ the highest level, prepends them to `CHANGELOG.md`, commits and tags `vX.Y.Z`.
 Never edit `VERSION` or released `CHANGELOG.md` entries by hand. Details:
 [.changeset/README.md](.changeset/README.md).
 
+## What's new (every user-visible PR)
+
+`apps/web/src/lib/whats-new.ts` lists one entry per change people will notice,
+newest first: `{ id, date }` at the top of `WHATS_NEW` (`date` the day it lands),
+its title and a few lines under `whatsNew.entries` in **both** `sr.ts` and `en.ts`
+(`**words**` bold), and a looping demo keyed by the id in
+`components/whats-new/WhatsNewArt.tsx` (the landing page's `feature-scenes.css`
+kit; one 240 × 96 box, the finished frame tells the story under reduced motion).
+Write them a bit tongue in cheek, in natural Serbian (`srpski-prirodno`), while
+still saying plainly what changed and where. **Each entry says who it is for**:
+`for: 'admins'` for what only admins see or do (the dashboard's finance section,
+Settings, users, cost review, planning), `for: 'operators'` for what only
+operators meet, nothing for everyone; `forReader` shows each reader everyone's
+and their own role's, never the other side's. The dialog (`WhatsNewHost`, mounted
+in the app shell) opens once by itself when the account has unseen entries in this
+browser (`iris.whatsNewSeen.<userId>`; a browser with no record gets only the last
+`FRESH_DAYS`), never during the tour or an impersonation, and from Help → "Šta je
+novo". `lib/whats-new.test.ts` checks ids, order, both languages and audiences.
+
 ## Known pitfalls
 
 - Access control gating in the clients is **UI-only** (`role === 'admin'`); the
   API enforces session + admin on destructive routes. Don't treat the UI check as
   a security boundary.
 - API normalizes legacy statuses (`draft`/`active`) for old fixtures.
+- **Work-order text prints as typed** (no forced capitals, except the client block): opis posla,
+  dorada (`jobDetails.finishingNote`, its own DORADA box), napomena, adresa za dostavu and line-item
+  names (`invoiceDraft.lineItems[].description`) may carry `**bold**` spans, typed through
+  `components/ui/rich-text-input.tsx`. Render them with `RichText` or strip them (`stripRichText`, Go
+  `internal/richtext`) on every surface that shows or matches such a field (catalog names, dashboard
+  grouping, cost review, and e-invoice lines when they come); the TS and Go helpers are twins.
+- **Print layout** (D-031): `OrganizationSettings.printLayout` (`app_settings`
+  key `print_layout`, nullable) places the work order's blocks on a 12 x 24 grid; `null` prints the
+  built-in template untouched. The rules are twins (Go `internal/printlayout`, TS `lib/print-layout.ts`)
+  pinned by `iris-api/testdata/print_layout_cases.json`; both renderers emit the same block markup and
+  share the CSS between `/* print-grid:start */` and `/* print-grid:end */` (identical in
+  `work_order_pdf.go` and `main.css`, checked by `lib/print-grid-css.test.ts`). Saving a layout derives
+  `pdfSections.delivery|billing|shippingAddress|signatures` from its blocks. A block whose content does not fit at the 9 px floor says so
+  (`.work-order-print-more`) and prints whole on the continuation page under its heading (Stavke move
+  their surplus rows, in the PDF and on the web sheet; ticks are a drawn SVG, `cross` / `PrintCross`, so they sit in the middle at any size; a new block that can continue needs a title in `printBlockTitles` and in the web
+  sheet's `continuationTitle`). Change the print sheet in
+  both branches (built-in and grid) and on both sides. Admins arrange it in Settings -> "Izgled naloga"
+  (`/settings/print-layout`, web only: it saves through `PUT /settings`; details in `apps/web/CLAUDE.md`);
+  "Vrati na podrazumevano" stores `null` and switches the four derived sections back on.
 - **Sign-in is two-step:** `/login` asks for the organization slug and validates it
   via `GET /public/organizations/{slug}`; the device remembers it and goes to
   `/login/<slug>` (username + password, plus the org's admin-editable logo from
@@ -200,7 +238,10 @@ Never edit `VERSION` or released `CHANGELOG.md` entries by hand. Details:
   browser-session cookie, or 7 d / 30 d with a persistent one ("Zapamti me na
   ovom uređaju"). Sign-in failures are throttled (429); a password change ends
   the user's other sessions; mutating requests with a foreign `Origin` get 403.
-  `IRIS_SESSION_SECRET` is unused (ignored if set).
+  `IRIS_SESSION_SECRET` is unused (ignored if set). Cookies are `Secure` in
+  production unless `IRIS_SECURE_COOKIES=false` (plain-http LAN installs: the
+  on-premises stacks: Docker Desktop in `deploy/README.md`, Hyper-V VM in
+  `deploy/VM.md`).
 - **Multi-tenancy:** login takes `{ orgSlug, username, password }`; store queries
   are scoped by the tenant resolved from the session (`tenantFromContext`), and a
   missing tenant returns `ErrNoTenant`. `irisctl create-user` / `import-csv --apply`

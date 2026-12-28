@@ -80,7 +80,7 @@ operational schema:
 - per-order **edit lock** and pre-save **order-number reservation**
 
 Shop-wide behavior is tuned through **organization settings** (`GET`/`PUT
-/settings`): firm name, PDF sections, billing/priority defaults, and a
+/settings`): firm name, the printed work order's layout, billing/priority defaults, and a
 shipping-options toggle.
 
 Keep TypeScript types, Go structs, OpenAPI schemas, fixture data, and tests in

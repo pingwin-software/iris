@@ -1,3 +1,5 @@
+import { stripRichText } from "@/lib/rich-text";
+import { RichText } from "@/components/ui/rich-text";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -15,7 +17,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CancelWorkOrderDialog } from "@/components/WorkOrders/CancelWorkOrderDialog";
 import { CompleteWorkOrderDialog } from "@/components/WorkOrders/CompleteWorkOrderDialog";
@@ -686,6 +688,17 @@ function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
             );
           })}
 
+          {order.jobDetails?.finishingNote?.trim() && (
+            <div className="mt-6 border-t border-[color:var(--iris-border-soft)] pt-5">
+              <div className="mb-3 text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
+                {t("workOrders.form.finishing")}
+              </div>
+              <div className="whitespace-pre-line text-[12px] leading-[1.6] text-[color:var(--iris-ink-soft)]">
+                <RichText text={order.jobDetails.finishingNote} />
+              </div>
+            </div>
+          )}
+
           {order.note && (
             <div className="mt-6 border-t border-[color:var(--iris-border-soft)] pt-5">
               <div className="mb-3 text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
@@ -698,7 +711,7 @@ function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
                   borderLeft: "2px solid var(--iris-accent)",
                 }}
               >
-                {order.note}
+                <RichText text={order.note} />
               </div>
             </div>
           )}
@@ -777,7 +790,7 @@ function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
                     {
                       id: "legacy",
                       kind: "service" as const,
-                      description: order.jobDescription,
+                      description: stripRichText(order.jobDescription),
                       quantity: 1,
                       unit: "kom" as const,
                       unitPrice: order.price ?? 0,
@@ -800,7 +813,20 @@ function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
                 return (
                   <tr key={line.id} className="border-b border-[color:var(--iris-border-soft)]">
                     <td className="py-3 text-foreground">
-                      <div>{line.description}</div>
+                      <div>
+                        {"catalogItemId" in line && line.catalogItemId ? (
+                          // Every role can open the item's catalog entry.
+                          <Link
+                            to={`/catalog/${line.catalogItemId}`}
+                            className="underline-offset-2 hover:underline"
+                            title={t("workOrders.form.openCatalogItem", { name: stripRichText(line.description) })}
+                          >
+                            <RichText text={line.description} />
+                          </Link>
+                        ) : (
+                          <RichText text={line.description} />
+                        )}
+                      </div>
                       <div className="mt-0.5 text-[10px] uppercase tracking-[0.7px] text-[color:var(--iris-ink-mute)]">
                         {t(`workOrders.lineKind.${line.kind}`)}
                       </div>

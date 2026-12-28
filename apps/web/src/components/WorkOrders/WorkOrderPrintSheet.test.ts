@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EnumValue, WorkOrder } from "@/types/work-order";
 import {
   buildPrintDescriptionLines,
+  buildPrintFinishingLines,
   buildPrintItemRows,
   printItemCell,
   getPrintBillingRows,
@@ -250,15 +251,39 @@ describe("WorkOrderPrintSheet helpers", () => {
     ).toEqual([
       "VK",
       "350G",
-      "9X5",
+      "9x5",
       "200KOM",
-      "SAMO SE SEČE",
     ]);
+  });
+
+  it("prints the finishing note in its own box, as typed and with its bold", () => {
+    const order = {
+      ...baseOrder,
+      jobDetails: {
+        productCode: null,
+        paperWeightGsm: null,
+        dimensions: null,
+        quantity: null,
+        finishingNote: "Biga na pola\n**Ugao 3 mm**",
+      },
+    };
+    expect(buildPrintFinishingLines(order)).toEqual(["Biga na pola", "**Ugao 3 mm**"]);
+    // A finishing note alone does not replace the free-text description.
+    expect(buildPrintDescriptionLines(order)).toEqual(["Vizit karte"]);
+  });
+
+  it("keeps a bold span when the description is split into entries", () => {
+    expect(
+      buildPrintDescriptionLines({
+        ...baseOrder,
+        jobDescription: "**Hitno** mango 20 kom - **kokos 10 kom - sveća 5 kom**",
+      }),
+    ).toEqual(["**Hitno** mango 20 kom", "**kokos 10 kom**", "**sveća 5 kom**"]);
   });
 
   it("falls back to the order description when structured details are absent", () => {
     // Line items (stavke) live in their own panel via buildPrintItemLines.
-    expect(buildPrintDescriptionLines(baseOrder)).toEqual(["VIZIT KARTE"]);
+    expect(buildPrintDescriptionLines(baseOrder)).toEqual(["Vizit karte"]);
   });
 
   it("prints a description typed as a product list one entry per line", () => {
@@ -267,10 +292,10 @@ describe("WorkOrderPrintSheet helpers", () => {
         ...baseOrder,
         jobDescription: "- Čoko vanilla 20 kom - Mango 20 kom - Sveća dark amber 10 kom",
       }),
-    ).toEqual(["ČOKO VANILLA 20 KOM", "MANGO 20 KOM", "SVEĆA DARK AMBER 10 KOM"]);
+    ).toEqual(["Čoko vanilla 20 kom", "Mango 20 kom", "Sveća dark amber 10 kom"]);
     expect(
       buildPrintDescriptionLines({ ...baseOrder, jobDescription: "Plakati\nA2 format" }),
-    ).toEqual(["PLAKATI", "A2 FORMAT"]);
+    ).toEqual(["Plakati", "A2 format"]);
   });
 
   it("falls back to the order description when structured details are empty", () => {
@@ -285,7 +310,7 @@ describe("WorkOrderPrintSheet helpers", () => {
           finishingNote: null,
         },
       }),
-    ).toEqual(["VIZIT KARTE"]);
+    ).toEqual(["Vizit karte"]);
   });
 
   it("builds table rows with name, unit price, quantity, and line total columns", () => {
@@ -319,9 +344,9 @@ describe("WorkOrderPrintSheet helpers", () => {
         },
       }),
     ).toEqual([
-      { name: "PLAKATI A2", unitPrice: "150", quantity: "100 KOM", total: "15.000" },
+      { name: "Plakati A2", unitPrice: "150", quantity: "100 KOM", total: "15.000" },
       // Zero-priced line (or a money-stripped operator copy): price/total blank.
-      { name: "KAŠIRANJE", unitPrice: "", quantity: "100 KOM", total: "" },
+      { name: "Kaširanje", unitPrice: "", quantity: "100 KOM", total: "" },
     ]);
   });
 
@@ -354,7 +379,7 @@ describe("WorkOrderPrintSheet helpers", () => {
     });
 
     const expected = [
-      { name: "PLAKATI A2", unitPrice: "150", quantity: "100 KOM", total: "15.000" },
+      { name: "Plakati A2", unitPrice: "150", quantity: "100 KOM", total: "15.000" },
     ];
     expect(buildPrintItemRows(lineItemWith(90))).toEqual(expected);
     expect(buildPrintItemRows(lineItemWith(null))).toEqual(expected);
@@ -376,7 +401,7 @@ describe("WorkOrderPrintSheet helpers", () => {
         ...baseOrder,
         shipping: { ...baseShipping, shippingAddress: "Druga adresa 4, Beograd" },
       }),
-    ).toBe("DRUGA ADRESA 4, BEOGRAD");
+    ).toBe("Druga adresa 4, Beograd");
   });
 
   it("resolves the client's location address for the top-of-nalog subscript", () => {
@@ -402,7 +427,7 @@ describe("WorkOrderPrintSheet helpers", () => {
 
 describe("print item column order", () => {
   const row = {
-    name: "PLAKATI A2",
+    name: "Plakati A2",
     unitPrice: "150",
     quantity: "100 KOM",
     total: "15.000",

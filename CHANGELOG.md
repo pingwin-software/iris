@@ -2,6 +2,85 @@
 
 All notable changes to Iris. Generated from `.changeset/` files on merge to main; do not edit released entries by hand.
 
+## 2.31.0 — 2026-12-28
+
+### Minor
+
+- Work orders print as typed instead of all capitals (the client name stays in capitals): the description, finishing, note, delivery address and item name fields get a small formatting bar for bold and upper/lower case, a new Finishing (Dorada) field prints in its own box under the packages, and the printed order uses slightly smaller type.
+- Organizations can store a layout for the printed work order (groundwork for the layout editor); printouts are unchanged until one is saved.
+- Admins can arrange the printed work order themselves: Settings -> Izgled naloga opens the real sheet, where blocks are dragged, resized and switched off, with undo and a way back to the built-in layout. It replaces the list of PDF sections.
+- On a work order printed from an organization's own layout, content that does not fit its block is no longer cut: the block says that it continues and the whole content prints on the next page. Printing the order page from the browser no longer includes the app's top bar.
+
+### Patch
+
+- A long delivery checklist on the printed work order no longer cuts its labels: rows keep the height of their text and the list shrinks as a whole.
+- The printed work order draws the ticks in its boxes instead of typing a letter, so they sit in the middle at every size, and the document type boxes are small squares like the delivery list's instead of boxes as wide as a line. Printing an order from its page moves Stavke that do not fit to the next page instead of cutting them. The layout editor outlines the blocks, keeps the keyboard focus when a block is switched off, and a warning leads to its block.
+
+## 2.30.4 — 2026-11-25
+
+### Patch
+
+- Restore the /home hero drafting grid, upgrade landing page navigation and scrollspy, and fix frontend scroll and accessibility bugs.
+
+## 2.30.3 — 2026-11-25
+
+### Patch
+
+- Redesign the public /home landing page layout, typography, and interactive product demos.
+
+## 2.30.2 — 2026-11-12
+
+### Patch
+
+- The print preview beside a work order now shows the continuation page of a long item list instead of cutting it off after the first page.
+
+## 2.30.1 — 2026-11-12
+
+### Patch
+
+- Work orders with more items than fit on one sheet now print the rest on a continuation page instead of cutting them off.
+
+## 2.30.0 — 2026-11-09
+
+### Minor
+
+- Nalog prikazuje obračun PDV-a i preračunava ga pri svakoj promeni cene. Cena koju admin promeni na nalogu odmah se upisuje u katalog, uz pitanje da li da se promeni i na otvorenim nalozima; posebne stavke sa cenom dodaju se u katalog. Nazivi stavki iz kataloga vode na stavku u katalogu.
+- Masovni unos troškova: sve stavke bez troška sa svih naloga u jednoj tabeli, sa popunjavanjem po nazivu ili kao procenat cene i čuvanjem jednim klikom.
+
+### Patch
+
+- Izbor firme na kontrolnoj tabli je poređan po nazivu.
+
+## 2.29.0 — 2026-11-09
+
+### Minor
+
+- Šta je novo: the app shows what changed since your last visit (once, with a small animation, admins and operators each seeing their own), and from Help. The tour card no longer changes size or moves its buttons between steps.
+
+## 2.28.0 — 2026-11-09
+
+### Minor
+
+- Dashboard: with a company selected, the services & articles breakdown lists that company's work orders in the period (revenue and profit per order), each linking to the order. GET /dashboard adds finance.companyOrders.
+
+## 2.27.1 — 2026-11-03
+
+### Patch
+
+- deploy/VM.md: Windows Server 2012 / 2012 R2 variant and a remote-access section (Remote Desktop over Tailscale, with the Iris VM as the gateway on 2012).
+
+## 2.27.0 — 2026-11-03
+
+### Minor
+
+- On-premises install in a Hyper-V Ubuntu VM (works on Windows Server 2016-2025): step-by-step guide and bash scripts for nightly backups, updates and restoring the Hetzner database.
+
+## 2.26.0 — 2026-11-03
+
+### Minor
+
+- On-premises Windows install: PostgreSQL in the deploy stack, nightly pg_dump backups, a restore script for moving the Hetzner database, and IRIS_SECURE_COOKIES for plain-http LAN sign-in.
+
 ## 2.25.0 — 2026-11-03
 
 ### Minor

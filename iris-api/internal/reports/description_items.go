@@ -21,6 +21,8 @@ var (
 		`(?i)(\d+(?:[.,]\d+)?\s*(?:komada|kom|kpl|kompleta|kompl|paketa|pak|seta|set|m2|m²))\.\s+`,
 	)
 	descriptionLeadingBullet = regexp.MustCompile(`^[-–—•*]+\s*`)
+	// A line that opens with a bold marker ("**Hitno** ...") has no bullet.
+	descriptionLeadingBold = regexp.MustCompile(`^\s*\*\*[^\s*]`)
 	// A quantity followed by a unit word ("20 KOM", "6 m2").
 	descriptionQuantityWithUnit = regexp.MustCompile(
 		`(?i)\d+(?:[.,]\d+)?\s*(?:komada|kom|kpl|kompleta|kompl|paketa|pak|seta|set|m2|m²)\.?(?:[^\p{L}\d]|$)`,
@@ -28,6 +30,9 @@ var (
 )
 
 func stripDescriptionBullet(value string) string {
+	if descriptionLeadingBold.MatchString(value) {
+		return strings.TrimSpace(value)
+	}
 	return strings.TrimSpace(descriptionLeadingBullet.ReplaceAllString(value, ""))
 }
 

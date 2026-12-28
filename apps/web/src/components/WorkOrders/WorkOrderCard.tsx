@@ -1,3 +1,4 @@
+import { stripRichText } from "@/lib/rich-text";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -66,7 +67,7 @@ export const WorkOrderCard = memo(function WorkOrderCard({
         </div>
         {order.jobDescription && (
           <p className="line-clamp-2 break-words text-[12px] text-[color:var(--iris-ink-soft)]">
-            {order.jobDescription}
+            {stripRichText(order.jobDescription)}
           </p>
         )}
 

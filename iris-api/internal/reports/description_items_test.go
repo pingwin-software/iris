@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"html/template"
 	"reflect"
 	"strings"
 	"testing"
@@ -80,7 +81,21 @@ func TestPrintDescriptionColumns(t *testing.T) {
 
 func TestBuildPrintDescriptionLinesSplitsProductList(t *testing.T) {
 	order := domain.WorkOrder{JobDescription: "mango 20 kom - kokos 10 kom"}
-	want := []string{"MANGO 20 KOM", "KOKOS 10 KOM"}
+	want := []template.HTML{"mango 20 kom", "kokos 10 kom"}
+	if got := buildPrintDescriptionLines(order); !reflect.DeepEqual(got, want) {
+		t.Errorf("buildPrintDescriptionLines = %#v, want %#v", got, want)
+	}
+}
+
+// The description prints as typed, and a bold span survives both a leading
+// marker (not mistaken for a bullet) and a split that cuts through it.
+func TestBuildPrintDescriptionLinesKeepsCaseAndBold(t *testing.T) {
+	order := domain.WorkOrder{JobDescription: "**Hitno** Vizit karte <4/4>\n**mango 20 kom - kokos 10 kom**"}
+	want := []template.HTML{
+		"<strong>Hitno</strong> Vizit karte &lt;4/4&gt;",
+		"<strong>mango 20 kom</strong>",
+		"<strong>kokos 10 kom</strong>",
+	}
 	if got := buildPrintDescriptionLines(order); !reflect.DeepEqual(got, want) {
 		t.Errorf("buildPrintDescriptionLines = %#v, want %#v", got, want)
 	}
@@ -97,5 +112,23 @@ func TestRenderWorkOrderHTMLSetsDescriptionColumns(t *testing.T) {
 	}
 	if !strings.Contains(html, `work-order-print-description-columns" style="column-count: 2"`) {
 		t.Errorf("expected a two-column opis posla in the rendered sheet")
+	}
+}
+
+// A stavka name prints as typed, with the operator's bold, and is escaped.
+func TestRenderWorkOrderHTMLItemNameBold(t *testing.T) {
+	order := domain.WorkOrder{
+		JobDescription: "Etikete",
+		InvoiceDraft: domain.InvoiceDraft{LineItems: []domain.InvoiceLineItem{
+			{Description: "Vizit karte **4/4** <mat>", Quantity: 1, Unit: "kom", UnitPrice: 10},
+		}},
+	}
+	settings := domain.OrganizationSettings{PDFSections: domain.DefaultPDFSections()}
+	html, err := RenderWorkOrderHTML(order, PrintContext{}, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `Vizit karte <strong>4/4</strong> &lt;mat&gt;</span>`; !strings.Contains(html, want) {
+		t.Errorf("rendered sheet lacks %q", want)
 	}
 }
