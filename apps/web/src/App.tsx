@@ -38,6 +38,7 @@ import {
   type SellerIdentity,
   type PDFSections,
   type PrintItemColumn,
+  type PrintLayout,
   type PriorityDefaults,
 } from "@/types/settings";
 import i18n from "@/i18n";
@@ -186,6 +187,7 @@ function AppContent(): React.JSX.Element {
   const [priorityDefaults, setPriorityDefaults] = useState<PriorityDefaults>(
     DEFAULT_PRIORITY_DEFAULTS,
   );
+  const [printLayout, setPrintLayout] = useState<PrintLayout | null>(null);
   const [printItemColumns, setPrintItemColumns] = useState<PrintItemColumn[]>(
     DEFAULT_PRINT_ITEM_COLUMNS,
   );
@@ -214,6 +216,7 @@ function AppContent(): React.JSX.Element {
       setPriorityDefaults(
         settings?.priorityDefaults ?? DEFAULT_PRIORITY_DEFAULTS,
       );
+      setPrintLayout(settings?.printLayout ?? null);
       setPrintItemColumns(
         normalizePrintItemColumns(settings?.printItemColumns),
       );
@@ -406,6 +409,8 @@ function AppContent(): React.JSX.Element {
       setPriorityDefaults,
       printItemColumns,
       setPrintItemColumns,
+      printLayout,
+      setPrintLayout,
       showShippingOptions,
       setShowShippingOptions,
       sellerIdentity,
@@ -418,6 +423,7 @@ function AppContent(): React.JSX.Element {
       billingDefaults,
       priorityDefaults,
       printItemColumns,
+      printLayout,
       showShippingOptions,
       sellerIdentity,
       modules,

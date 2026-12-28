@@ -47,12 +47,14 @@ import {
   type OrganizationSettings,
   type PDFSections,
   type PrintItemColumn,
+  type PrintLayout,
   type PriorityDefaults,
   type PublicOrganization,
   type SellerIdentity,
   normalizeOrganizationModules,
 } from '@/types/settings'
 import { normalizeSellerIdentity } from '@/lib/seller-identity'
+import { derivePdfSections, normalizePrintLayout, validatePrintLayout } from '@/lib/print-layout'
 import type {
   PlatformAdminSummary,
   PlatformMetrics,
@@ -568,6 +570,7 @@ let nextCatalogSequence = 8
 
 let firmName = DEFAULT_FIRM_NAME
 let pdfSections: PDFSections = { ...DEFAULT_PDF_SECTIONS }
+let printLayout: PrintLayout | null = null
 let billingDefaults: BillingDefaults = { ...DEFAULT_BILLING_DEFAULTS }
 let priorityDefaults: PriorityDefaults = { ...DEFAULT_PRIORITY_DEFAULTS }
 let printItemColumns: PrintItemColumn[] = [...DEFAULT_PRINT_ITEM_COLUMNS]
@@ -1167,7 +1170,7 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
     },
 
     async getSettings(): Promise<OrganizationSettings> {
-      return { firmName, pdfSections, billingDefaults, priorityDefaults, printItemColumns, showShippingOptions, sellerIdentity: sellerIdentity ? { ...sellerIdentity } : null, modules: { ...modules } }
+      return { firmName, pdfSections, billingDefaults, priorityDefaults, printItemColumns, printLayout: printLayout ? normalizePrintLayout(printLayout) : null, showShippingOptions, sellerIdentity: sellerIdentity ? { ...sellerIdentity } : null, modules: { ...modules } }
     },
 
     async updateSettings(
@@ -1197,7 +1200,17 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       if (settings.sellerIdentity) {
         sellerIdentity = normalizeSellerIdentity(settings.sellerIdentity)
       }
-      return { firmName, pdfSections, billingDefaults, priorityDefaults, printItemColumns, showShippingOptions, sellerIdentity: sellerIdentity ? { ...sellerIdentity } : null, modules: { ...modules } }
+      // Like the API: a layout replaces the stored one and drives the section
+      // flags, null clears it and keeps the flags, absent leaves it alone.
+      if (settings.printLayout === null) {
+        printLayout = null
+      } else if (settings.printLayout !== undefined) {
+        const problem = validatePrintLayout(settings.printLayout)
+        if (problem) throw new Error(problem)
+        printLayout = normalizePrintLayout(settings.printLayout)
+        pdfSections = derivePdfSections(printLayout, pdfSections)
+      }
+      return { firmName, pdfSections, billingDefaults, priorityDefaults, printItemColumns, printLayout: printLayout ? normalizePrintLayout(printLayout) : null, showShippingOptions, sellerIdentity: sellerIdentity ? { ...sellerIdentity } : null, modules: { ...modules } }
     },
 
     async getPublicOrganization(slug): Promise<PublicOrganization | null> {
