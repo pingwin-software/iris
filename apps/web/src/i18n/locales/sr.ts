@@ -1631,6 +1631,12 @@ export const sr = {
     available: 'Stigla je nova verzija Irisa ({{version}}). Osvežite stranicu da biste je dobili, a pre toga sačuvajte ono na čemu radite.',
     reload: 'Osveži',
   },
+  richText: {
+    toolbar: 'Formatiranje teksta',
+    bold: 'Podebljano (Ctrl+B)',
+    uppercase: 'Velika slova (označeni tekst ili celo polje)',
+    lowercase: 'Mala slova (označeni tekst ili celo polje)',
+  },
   whatsNew: {
     title: 'Šta je novo',
     openFromHelp: 'Šta je novo',
@@ -1640,6 +1646,10 @@ export const sr = {
     done: 'Gotovo',
     close: 'Zatvori',
     entries: {
+      orderFormatting: {
+        title: 'Nalog se štampa kako ga otkucate',
+        body: 'Iris više ne pretvara sve u **VELIKA SLOVA**: šta otkucate malim, izađe malim. U poljima **Opis**, **Dorada**, **Napomena** i **Adresa za dostavu** pojavi se mala traka sa **B** (ili Ctrl+B) za podebljano i dugmićima **AA** i **aa** za velika i mala slova. Ime klijenta ostaje velikim slovima. Novo polje **Dorada** štampa se desno, ispod paketa, a slova na nalogu su malo sitnija da sve stane. Caps Lock sad stvarno nešto znači.',
+      },
       longOrderPrint: {
         title: 'Dugačak nalog više ne beži sa papira',
         body: 'Kad nalog ima toliko stavki da ne stanu na jedan list, ostatak se odštampa na **drugoj strani**, pod naslovom **Stavke (nastavak)**. Na prvoj piše koliko je stavki prešlo, a **ukupna cena** i kontakt ostaju gde su i bili. I **pregled** pored naloga pokazuje obe strane. Makaze i selotejp možete da vratite u fioku.',
@@ -2722,6 +2732,8 @@ export const sr = {
       signature: 'Digitalni potpis',
       note: 'Napomena',
       notePlaceholder: 'Napomena vidljiva svima…',
+      finishing: 'Dorada',
+      finishingHint: 'Šta treba doraditi. Štampa se u kutiji „Dorada“ na nalogu.',
       internalNote: 'Interna beleška',
       internalPlaceholder: 'Vidljivo samo administratorima…',
       customerNote: 'Beleška za klijenta',
@@ -2851,6 +2863,7 @@ export const sr = {
       plannedDate: 'ROK ZAVRŠETKA POSLA',
       note: 'NAPOMENA',
       shipTo: 'ADRESA ZA DOSTAVU:',
+      finishing: 'DORADA',
       parcels: 'PAKETI',
       parcelsCount: '{{value}} KOM',
       parcelsTotal: 'UKUPNO: {{value}} KG',

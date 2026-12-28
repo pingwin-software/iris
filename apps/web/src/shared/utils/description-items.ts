@@ -12,6 +12,8 @@ import type { BuiltinInvoiceUnit } from "@/types/work-order";
 // needs a space before it, so "A-4" or "2-strano" never splits.
 const ENTRY_SEPARATOR = /\s+[-–—]\s*|\s*;\s*|\s*•\s*/;
 const LEADING_BULLET = /^[-–—•*]+\s*/;
+// A line that opens with a bold marker ("**Hitno** ...") has no bullet.
+const LEADING_BOLD = /^\s*\*\*[^\s*]/;
 
 // Unit words recognised after a number. Order matters for the alternation:
 // longer spellings first so "komada" is not cut to "kom".
@@ -29,6 +31,7 @@ const QUANTITY_SENTENCE_END = new RegExp(
 );
 
 function stripBullet(value: string): string {
+  if (LEADING_BOLD.test(value)) return value.trim();
   return value.replace(LEADING_BULLET, "").trim();
 }
 

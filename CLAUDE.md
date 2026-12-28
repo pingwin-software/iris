@@ -127,6 +127,11 @@ novo". `lib/whats-new.test.ts` checks ids, order, both languages and audiences.
   API enforces session + admin on destructive routes. Don't treat the UI check as
   a security boundary.
 - API normalizes legacy statuses (`draft`/`active`) for old fixtures.
+- **Work-order text prints as typed** (no forced capitals, except the client block): opis posla,
+  dorada (`jobDetails.finishingNote`, its own DORADA box), napomena and adresa za dostavu may carry
+  `**bold**` spans, typed through `components/ui/rich-text-input.tsx`. Render them with `RichText` or
+  strip them (`stripRichText`, Go `internal/richtext`) on every surface that shows such a field; the
+  TS and Go helpers are twins. Line-item names carry no markup.
 - **Sign-in is two-step:** `/login` asks for the organization slug and validates it
   via `GET /public/organizations/{slug}`; the device remembers it and goes to
   `/login/<slug>` (username + password, plus the org's admin-editable logo from

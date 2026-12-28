@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/LosBobes/iris/iris-api/internal/domain"
+	"github.com/LosBobes/iris/iris-api/internal/richtext"
 )
 
 // WorkOrderCSVColumns lists the exportable work-order list columns in their
@@ -148,7 +149,7 @@ func workOrderCSVValue(order domain.WorkOrder, key string, english bool) string 
 	case "clientName":
 		return order.ClientName
 	case "jobDescription":
-		return order.JobDescription
+		return richtext.Strip(order.JobDescription)
 	case "assigned":
 		if order.Assignment.AssignedTo == nil {
 			return ""

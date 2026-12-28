@@ -1632,6 +1632,12 @@ export const en: typeof sr = {
     available: 'A new version of Iris is out ({{version}}). Reload the page to get it, after saving what you are working on.',
     reload: 'Reload',
   },
+  richText: {
+    toolbar: 'Text formatting',
+    bold: 'Bold (Ctrl+B)',
+    uppercase: 'Capitals (selected text or the whole field)',
+    lowercase: 'Small letters (selected text or the whole field)',
+  },
   whatsNew: {
     title: "What's new",
     openFromHelp: "What's new",
@@ -1641,6 +1647,10 @@ export const en: typeof sr = {
     done: 'Done',
     close: 'Close',
     entries: {
+      orderFormatting: {
+        title: 'Orders print the way you type them',
+        body: 'Iris no longer turns everything into **CAPITALS**: what you type in small letters prints in small letters. The **Description**, **Finishing**, **Note** and **Delivery address** fields show a small bar with **B** (or Ctrl+B) for bold and **AA** / **aa** for capitals and small letters. The client name stays in capitals. The new **Finishing** field prints on the right, under the packages, and the type on the order is a little smaller so everything fits. Caps Lock finally means something.',
+      },
       longOrderPrint: {
         title: 'Long orders no longer run off the paper',
         body: 'When an order has more items than fit on one sheet, the rest print on a **second page** headed **Stavke (nastavak)** (items, continued). The first page says how many moved over, and the **total price** and contact stay right where they were. The **preview** beside the order shows both pages too. The scissors and tape can go back in the drawer.',
@@ -2722,6 +2732,8 @@ export const en: typeof sr = {
       signature: 'Digital signature',
       note: 'Note',
       notePlaceholder: 'Note visible to everyone…',
+      finishing: 'Finishing',
+      finishingHint: 'What needs finishing. Prints in the "Finishing" box of the order.',
       internalNote: 'Internal note',
       internalPlaceholder: 'Visible to admins only…',
       customerNote: 'Note for the client',
@@ -2852,6 +2864,7 @@ export const en: typeof sr = {
       plannedDate: 'JOB DEADLINE',
       note: 'NOTE',
       shipTo: 'DELIVERY ADDRESS:',
+      finishing: 'FINISHING',
       parcels: 'PACKAGES',
       parcelsCount: '{{value}} PCS',
       parcelsTotal: 'TOTAL: {{value}} KG',

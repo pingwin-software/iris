@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html/template"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -111,20 +112,24 @@ func TestPrintHelpers(t *testing.T) {
 
 	// The grand total is no longer part of the job lines; it renders separately
 	// as "UKUPNA CENA" pinned to the bottom of the job panel.
-	expectedDetailsLines := []string{
+	// The finishing note is not a description line: it has its own DORADA box.
+	expectedDetailsLines := []template.HTML{
 		"VK",
 		"350G",
-		"9X5",
+		"9x5",
 		"200KOM",
-		"SAMO SE SEČE",
+	}
+	if got := buildPrintFinishingLines(orderWithDetails); !reflect.DeepEqual(got, []template.HTML{"Samo se seče"}) {
+		t.Errorf("expected the finishing note in the DORADA box, got %v", got)
 	}
 	detailsLines := buildPrintDescriptionLines(orderWithDetails)
 	if !reflect.DeepEqual(detailsLines, expectedDetailsLines) {
 		t.Errorf("expected description lines %v, got %v", expectedDetailsLines, detailsLines)
 	}
 
-	expectedFallbackLines := []string{
-		"VIZIT KARTE",
+	// Free text prints as typed; only the client block is forced to capitals.
+	expectedFallbackLines := []template.HTML{
+		"Vizit karte",
 	}
 	fallbackLines := buildPrintDescriptionLines(baseOrder)
 	if !reflect.DeepEqual(fallbackLines, expectedFallbackLines) {
@@ -150,9 +155,9 @@ func TestPrintHelpers(t *testing.T) {
 		{Description: "Ceradno platno", Quantity: 1.5, Unit: "m2", UnitPrice: 1400},
 	}
 	expectedItemRows := []PrintItemRow{
-		{Name: "PLAKATI A2", UnitPrice: "150", Quantity: "100 KOM", Total: "15.000"},
-		{Name: "KAŠIRANJE", UnitPrice: "", Quantity: "100 KOM", Total: ""},
-		{Name: "CERADNO PLATNO", UnitPrice: "1.400", Quantity: "1,5 M2", Total: "2.100"},
+		{Name: "Plakati A2", UnitPrice: "150", Quantity: "100 KOM", Total: "15.000"},
+		{Name: "Kaširanje", UnitPrice: "", Quantity: "100 KOM", Total: ""},
+		{Name: "Ceradno platno", UnitPrice: "1.400", Quantity: "1,5 M2", Total: "2.100"},
 	}
 	itemRows := buildPrintItemRows(orderWithItems)
 	if !reflect.DeepEqual(itemRows, expectedItemRows) {
@@ -704,7 +709,7 @@ func TestRenderWorkOrderPDFLongItemListContinues(t *testing.T) {
 		t.Errorf("short order: expected 1 page, got %d", got)
 	}
 
-	long, err := RenderWorkOrderPDF(ctx, orderWithItems(25), PrintContext{}, settings)
+	long, err := RenderWorkOrderPDF(ctx, orderWithItems(60), PrintContext{}, settings)
 	if err != nil {
 		t.Fatalf("render long order: %v", err)
 	}

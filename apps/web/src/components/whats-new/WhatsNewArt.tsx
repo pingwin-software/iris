@@ -244,7 +244,32 @@ const companySort = (
   </>
 );
 
+/** Order formatting: a line typed as is, one word turns bold, the Dorada box fills in. */
+const orderFormatting = (
+  <>
+    <rect className="hs-card" x="12" y="8" width="136" height="80" rx="2" />
+    <g className={fx("pop", 10)}>
+      <rect className="hs-card" x="100" y="14" width="42" height="13" rx="2" />
+      <text className="hs-text-strong hs-acc-text" x="107" y="24">B</text>
+      <text className="hs-text" x="118" y="24">AA</text>
+      <text className="hs-text" x="131" y="24">aa</text>
+    </g>
+    <text className={`hs-text ${fx("slide", 20)}`} x="20" y="46">Vizit karte</text>
+    <text className={`hs-text ${fx("fade-out", 45)}`} x="64" y="46">4/4</text>
+    <text className={`hs-text-strong hs-acc-text ${fx("fade", 45)}`} x="64" y="46">4/4</text>
+    <rect className={`hs-mute ${fx("grow-x", 30)}`} x="20" y="58" width="96" height="3" />
+    <rect className={`hs-mute ${fx("grow-x", 35)}`} x="20" y="68" width="70" height="3" />
+    <rect className="hs-card" x="160" y="8" width="68" height="80" rx="2" />
+    <text className="hs-text" x="166" y="20">PAKETI</text>
+    <line className="hs-line" x1="160" y1="30" x2="228" y2="30" />
+    <text className={`hs-text-strong hs-acc-text ${fx("pop", 55)}`} x="166" y="42">DORADA</text>
+    <rect className={`hs-acc ${fx("grow-x", 62)}`} x="166" y="50" width="50" height="3" />
+    <rect className={`hs-mute ${fx("grow-x", 68)}`} x="166" y="60" width="38" height="3" />
+  </>
+);
+
 const SCENES: Record<WhatsNewId, React.JSX.Element> = {
+  orderFormatting,
   longOrderPrint,
   livePdv,
   catalogPrices,

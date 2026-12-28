@@ -24,6 +24,8 @@ import { useEnumValues } from "@/hooks/useEnumValues";
 import { cn } from "@/lib/utils";
 import i18n from "@/i18n";
 import { getPrintParcels, type PrintParcels } from "@/lib/work-orders/parcels";
+import { balanceRichTextLines, richTextLines } from "@/lib/rich-text";
+import { RichText } from "@/components/ui/rich-text";
 
 interface PrintCheckRow {
   label: string;
@@ -65,6 +67,13 @@ function uppercaseLine(value: string | null | undefined): string | null {
   return trimmed.toLocaleUpperCase("sr-Latn-RS");
 }
 
+// A free-text value as the operator typed it, trimmed. Only the client block
+// (and the fixed labels) is still forced to capitals; everything else keeps its
+// case, and the returned text may carry **bold** markers for <RichText>.
+function typedLine(value: string | null | undefined): string | null {
+  return value?.trim() || null;
+}
+
 // Thousands-grouped amount with up to two decimals, no currency suffix:
 // 15000 -> "15.000". Used both for the grand total and per-line prices.
 function formatPrintAmount(value: number): string {
@@ -97,7 +106,7 @@ function formatOptionalDate(value: string | null | undefined): string {
 // only; it deliberately does not fall back to the client's location address,
 // which is shown separately at the top of the nalog (under the client name).
 export function resolvePrintShippingAddress(order: WorkOrder): string | null {
-  return uppercaseLine(order.shipping.shippingAddress);
+  return typedLine(order.shipping.shippingAddress);
 }
 
 // The client's own (registry/location) address, printed in subscript under the
@@ -229,9 +238,14 @@ function jobDetailsHasContent(
     details.productCode?.trim() ||
       details.paperWeightGsm != null ||
       details.dimensions?.trim() ||
-      details.quantity != null ||
-      details.finishingNote?.trim(),
+      details.quantity != null,
   );
+}
+
+// The "DORADA" box lines: the order's finishing note as typed. It is not part
+// of the description; it prints in its own box under the packages.
+export function buildPrintFinishingLines(order: WorkOrder): string[] {
+  return richTextLines(order.jobDetails?.finishingNote);
 }
 
 // The "opis posla" (job description) lines only: the structured job details when
@@ -243,23 +257,24 @@ export function buildPrintDescriptionLines(order: WorkOrder): string[] {
   const details = order.jobDetails;
   const detailLines = jobDetailsHasContent(details)
     ? [
-        uppercaseLine(details?.productCode),
+        typedLine(details?.productCode),
         details?.paperWeightGsm
           ? i18n.t("workOrders.print.gsmSuffix", { value: details.paperWeightGsm })
           : null,
-        uppercaseLine(details?.dimensions),
+        typedLine(details?.dimensions),
         details?.quantity
           ? i18n.t("workOrders.print.pcsSuffix", { value: details.quantity })
           : null,
-        uppercaseLine(details?.finishingNote),
       ].filter((line): line is string => Boolean(line))
     : [];
 
   return detailLines.length > 0
     ? detailLines
-    : splitDescriptionEntries(order.jobDescription)
-        .map(uppercaseLine)
-        .filter((line): line is string => Boolean(line));
+    : balanceRichTextLines(
+        splitDescriptionEntries(order.jobDescription)
+          .map(typedLine)
+          .filter((line): line is string => Boolean(line)),
+      );
 }
 
 // A single "stavka" (line item) rendered as a table row: name plus the selling
@@ -281,7 +296,7 @@ export interface PrintItemRow {
 export function buildPrintItemRows(order: WorkOrder): PrintItemRow[] {
   const rows: PrintItemRow[] = [];
   for (const item of order.invoiceDraft.lineItems) {
-    const name = uppercaseLine(item.description);
+    const name = typedLine(item.description);
     if (!name) continue;
     const unit = uppercaseLine(item.unit);
     const quantity =
@@ -326,8 +341,8 @@ export function printItemCell(
 
 function buildPrintNoteLines(order: WorkOrder): string[] {
   return [
-    uppercaseLine(order.note),
-    ...order.customerNotes.map((note) => uppercaseLine(note.body)),
+    ...richTextLines(order.note),
+    ...order.customerNotes.flatMap((note) => richTextLines(note.body)),
     order.billingDocumentNumber
       ? i18n.t("workOrders.print.documentNumber", {
           number: order.billingDocumentNumber,
@@ -413,6 +428,7 @@ export function WorkOrderPrintSheet({
     order.isPaid,
   );
   const noteLines = buildPrintNoteLines(order);
+  const finishingLines = buildPrintFinishingLines(order);
   const shippingAddress = resolvePrintShippingAddress(order);
   const parcels = getPrintParcels(order.shipping);
   const clientAddress = resolvePrintClientAddress(order, locations);
@@ -429,9 +445,32 @@ export function WorkOrderPrintSheet({
   const descLinesRef = useRef<HTMLDivElement>(null);
   const itemsPanelRef = useRef<HTMLDivElement>(null);
   const itemLinesRef = useRef<HTMLDivElement>(null);
+  const finishingPanelRef = useRef<HTMLDivElement>(null);
+  const finishingLinesRef = useRef<HTMLDivElement>(null);
+  // The DORADA box: always in the delivery column (blank for a pen when the
+  // order has no finishing note); as a row of the left stack only when filled.
+  const finishingBox = (
+    <div
+      className={cn(
+        "work-order-print-finishing",
+        !pdfSections.delivery && "work-order-print-finishing-solo",
+      )}
+      ref={finishingPanelRef}
+    >
+      <div className="work-order-print-label">{t("workOrders.print.finishing")}</div>
+      <div className="work-order-print-finishing-lines" ref={finishingLinesRef}>
+        {finishingLines.map((line, index) => (
+          <div key={index}>
+            <RichText text={line} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
   useLayoutEffect(() => {
     fitPanelFont(descPanelRef.current, descLinesRef.current);
     fitPanelFont(itemsPanelRef.current, itemLinesRef.current);
+    fitPanelFont(finishingPanelRef.current, finishingLinesRef.current);
     // After the panel-level vertical fit, shrink any numeric cell whose value is
     // too wide for its fixed column.
     fitCellWidths(itemLinesRef.current);
@@ -509,7 +548,11 @@ export function WorkOrderPrintSheet({
           ref={descLinesRef}
         >
           {descriptionLines.length > 0
-            ? descriptionLines.map((line, index) => <div key={index}>{line}</div>)
+            ? descriptionLines.map((line, index) => (
+                <div key={index}>
+                  <RichText text={line} />
+                </div>
+              ))
             : <div>{t("workOrders.print.noDescription")}</div>}
         </div>
       </div>
@@ -565,7 +608,7 @@ export function WorkOrderPrintSheet({
             <div className="work-order-print-job-footer">
               {order.contactPerson && (
                 <div className="work-order-print-contact">
-                  {uppercaseLine(order.contactPerson)}
+                  {typedLine(order.contactPerson)}
                 </div>
               )}
               {totalPrice && (
@@ -587,6 +630,8 @@ export function WorkOrderPrintSheet({
             </div>
           )}
 
+          {finishingLines.length > 0 && !pdfSections.delivery && finishingBox}
+
           {/* The napomena box is not one of the section toggles: it is the only
               destination for the order's free-text note, so it always renders
               and the form always offers the field. */}
@@ -602,7 +647,11 @@ export function WorkOrderPrintSheet({
               </div>
               <div className="work-order-print-note-lines">
                 {noteLines.length > 0
-                  ? noteLines.map((line) => <div key={line}>{line}</div>)
+                  ? noteLines.map((line, index) => (
+                      <div key={index}>
+                        <RichText text={line} />
+                      </div>
+                    ))
                   : null}
               </div>
             </div>
@@ -613,7 +662,7 @@ export function WorkOrderPrintSheet({
                 </div>
                 {shippingAddress && (
                   <div className="work-order-print-address">
-                    {shippingAddress}
+                    <RichText text={shippingAddress} />
                   </div>
                 )}
                 {parcels && !pdfSections.delivery && (
@@ -627,7 +676,7 @@ export function WorkOrderPrintSheet({
         {pdfSections.delivery && (
           <div className="work-order-print-delivery-box">
             {parcels && <PrintParcelsBox parcels={parcels} />}
-            <div className="work-order-print-delivery-spacer" />
+            {finishingBox}
             {deliveryRows.map((row) => (
               <div className="work-order-print-check-row" key={row.label}>
                 <span>{row.label}</span>

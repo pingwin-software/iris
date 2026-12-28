@@ -595,7 +595,7 @@
     border-bottom: 2px solid #000;
     padding: 0 0 2mm;
     text-align: center;
-    font-size: 32px;
+    font-size: 28px;
     font-weight: 800;
     letter-spacing: 0;
   }
@@ -711,7 +711,7 @@
   }
 
   .work-order-print-date {
-    font-size: 23px;
+    font-size: 20px;
     font-weight: 700;
     letter-spacing: 0;
   }
@@ -730,7 +730,7 @@
   }
 
   .work-order-print-description-lines {
-    font-size: 24px;
+    font-size: 20px;
     font-weight: 400;
     line-height: 1.22;
     overflow-wrap: anywhere;
@@ -778,7 +778,7 @@
   }
 
   .work-order-print-job-lines {
-    font-size: 24px;
+    font-size: 19px;
     font-weight: 400;
     line-height: 1.22;
     overflow-wrap: anywhere;
@@ -831,7 +831,7 @@
      never touch the previous column. Scoped under the table so this padding wins
      over the shared cell-padding shorthand above. */
   .work-order-print-items-table .work-order-print-col-num {
-    width: 30mm;
+    width: 25mm;
     padding-left: 3mm;
     text-align: right;
     white-space: nowrap;
@@ -850,7 +850,7 @@
   }
 
   .work-order-print-contact {
-    font-size: 25px;
+    font-size: 20px;
     font-weight: 800;
     line-height: 1.1;
     overflow-wrap: anywhere;
@@ -860,7 +860,7 @@
     margin-top: 3mm;
     border-top: 2px solid #000;
     padding-top: 2mm;
-    font-size: 26px;
+    font-size: 22px;
     font-weight: 800;
     letter-spacing: 0;
     overflow-wrap: anywhere;
@@ -911,14 +911,14 @@
     align-content: center;
     justify-content: start;
     flex: 0 0 auto;
-    min-height: 22mm;
+    min-height: 19mm;
     border-top: 2px solid #000;
     padding: 2mm 2mm 2mm 5mm;
   }
 
   .work-order-print-billing-row {
     display: contents;
-    font-size: 21px;
+    font-size: 18px;
     font-weight: 800;
     line-height: 1.25;
   }
@@ -929,11 +929,11 @@
   }
 
   .work-order-print-mark {
-    min-height: 6.5mm;
+    min-height: 5.5mm;
     margin: 0.5mm 0;
     border: 1px solid #000;
     padding-left: 2mm;
-    font-size: 25px;
+    font-size: 20px;
     line-height: 1.05;
   }
 
@@ -941,7 +941,7 @@
     display: grid;
     grid-template-columns: 78mm 1fr;
     flex: 0 0 auto;
-    min-height: 26mm;
+    min-height: 24mm;
     border-top: 2px solid #000;
   }
 
@@ -966,9 +966,9 @@
 
   .work-order-print-note-lines,
   .work-order-print-address {
-    margin-top: 3mm;
-    font-size: 23px;
-    font-weight: 800;
+    margin-top: 2mm;
+    font-size: 17px;
+    font-weight: 400;
     line-height: 1.2;
     overflow-wrap: anywhere;
   }
@@ -1007,8 +1007,38 @@
     line-height: 2.1;
   }
 
-  .work-order-print-delivery-spacer {
+  /* The DORADA box fills the free top of the delivery column, under PAKETI. Its
+     text shrinks to fit (auto-fit script), like opis posla and stavke. */
+  .work-order-print-finishing {
+    display: flex;
     flex: 1 1 auto;
+    min-height: 12mm;
+    flex-direction: column;
+    overflow: hidden;
+    border-bottom: 1px solid #000;
+    padding: 2mm 3mm;
+  }
+
+  /* With the delivery column switched off it is a row of the left stack, shown
+     only when there is something to finish. */
+  .work-order-print-finishing-solo {
+    flex: 0 0 auto;
+    max-height: 30mm;
+    border-top: 2px solid #000;
+    border-bottom: 0;
+  }
+
+  .work-order-print-finishing-lines {
+    margin-top: 1.5mm;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  /* Text prints as typed; bold is whatever the operator marked. */
+  .work-order-print-sheet strong {
+    font-weight: 800;
   }
 
   .work-order-print-signatures {
@@ -1033,7 +1063,7 @@
     border-bottom: 1px solid #000;
     padding-top: 2mm;
     text-align: center;
-    font-size: 21px;
+    font-size: 18px;
     font-style: italic;
     line-height: 1;
   }

@@ -14,6 +14,7 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/LosBobes/iris/iris-api/internal/domain"
+	"github.com/LosBobes/iris/iris-api/internal/richtext"
 )
 
 // DateLayout is the YYYY-MM-DD layout used for every date in the contract.
@@ -441,7 +442,7 @@ func BuildAttentionRows(
 			slim = append(slim, domain.DashboardAttentionOrder{
 				ID:             o.ID,
 				OrderNumber:    o.OrderNumber,
-				JobDescription: o.JobDescription,
+				JobDescription: richtext.Strip(o.JobDescription),
 				Status:         o.Status,
 				DueDate:        o.DueDate,
 			})
@@ -720,7 +721,7 @@ func CompanyOrders(orders []domain.WorkOrder, col *collate.Collator) []domain.Da
 			ID:             order.ID,
 			OrderNumber:    order.OrderNumber,
 			IssueDate:      order.IssueDate,
-			JobDescription: order.JobDescription,
+			JobDescription: richtext.Strip(order.JobDescription),
 			Status:         order.Status,
 		}
 		lines := order.InvoiceDraft.LineItems

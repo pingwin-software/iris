@@ -424,7 +424,8 @@ function WorkOrdersChapter(): React.JSX.Element {
         items={[
           { term: "Opis posla", body: "Kratko i jasno šta radimo, npr. „Vizit karte, 4/4, mat plastifikacija“. Ovo vidi i klijent preko javnog linka, pa piši pristojno." },
           { term: "Šifra proizvoda, gramatura, format", body: "Tehnički podaci za radionicu: koji papir, koje debljine, koje veličine." },
-          { term: "Dorada", body: "Sve što se radi posle glavnog dela posla: sečenje na meru, završna obrada, sklapanje, pakovanje." },
+          { term: "Dorada", body: "Sve što se radi posle glavnog dela posla: sečenje na meru, završna obrada, sklapanje, pakovanje. Upisuje se u polje Dorada na nalogu i štampa u odeljku DORADA desno, ispod paketa. Ako je prazno, odeljak ostaje za upis olovkom." },
+          { term: "Velika slova i podebljano", body: "Nalog se štampa kako je otkucan: mala slova ostaju mala, velika velika. Samo ime klijenta uvek ide velikim. U poljima Opis, Dorada, Napomena i Adresa za dostavu, dok kucaš, iznad polja stoji mala traka: B podebljava označeni tekst (može i Ctrl+B), AA ga prebacuje u velika, a aa u mala slova. Podebljano se vidi samo na nalogu i na papiru; u listi naloga i u izvozu ide običan tekst." },
           { term: "Paketi i poštarina", body: "Kad se posao šalje, onaj ko pakuje robu upiše koliko paketa ide klijentu i koliko je težak svaki (dugme Dodaj paket), a po želji i okvirnu poštarinu. To se štampa na nalogu, u odeljku PAKETI desno, pa se odatle lako popuni specifikacija za Post Express. Ako ništa nije upisano, nalog koji se šalje i dalje ima taj odeljak, sa praznim linijama da se upiše olovkom." },
           { term: "Izvršilac", body: "Ko radi posao. Dok ga nema, nalog se na kontrolnoj tabli vodi kao „nedodeljen“." },
           { term: "Prioritet", body: "Nizak, normalan, visok ili hitno. Da li operater sme da ga menja, odlučuje administrator." },

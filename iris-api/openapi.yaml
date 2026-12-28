@@ -5987,6 +5987,10 @@ components:
           example: 500
         finishingNote:
           type: [string, 'null']
+          description: >-
+            What the finishing crew has to do ("Dorada"). Printed as typed in the
+            DORADA box of the nalog, not in the description. May carry `**bold**`
+            spans and line breaks.
           example: Mat plastifikacija
     Shipping:
       type: object
@@ -6760,6 +6764,12 @@ components:
           example: Milica
         jobDescription:
           type: string
+          description: >-
+            Free text, printed as typed (no forced capitals). It, `note`,
+            `shipping.shippingAddress` and `jobDetails.finishingNote` may carry
+            `**bold**` spans, the only inline markup; the printout renders them
+            and every other surface (list search and sort, CSV export, dashboard,
+            public tracking) uses the text without the markers.
           example: Štampa kataloga
         jobDetails:
           anyOf:

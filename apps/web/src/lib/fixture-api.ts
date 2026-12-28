@@ -1,3 +1,4 @@
+import { stripRichText } from '@/lib/rich-text'
 import { isPasswordTooLong } from '@/lib/password'
 import { APP_VERSION } from '@/lib/app-version'
 import rawCustomers from '@/fixtures/customers.json'
@@ -277,7 +278,7 @@ function normalizeInvoiceDraft(
             normalizeInvoiceLineItem({
               id: 'line-1',
               kind: 'service',
-              description: raw.jobDescription,
+              description: stripRichText(raw.jobDescription),
               quantity: 1,
               unit: 'kom',
               unitPrice: raw.price ?? 0,
@@ -1585,7 +1586,7 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       </style></head><body>
         <h1>RADNI NALOG ${esc(order.orderNumber || '')}</h1>
         <div class="k">Klijent</div><div class="v">${esc(order.clientName || '-')}</div>
-        <div class="k">Opis</div><div class="v">${esc(order.jobDescription || '-')}</div>
+        <div class="k">Opis</div><div class="v">${esc(stripRichText(order.jobDescription) || '-')}</div>
         <div class="k">Rok</div><div class="v">${esc(order.dueDate || '-')}</div>
         <div class="k">Stavke</div><ul>${lines || '<li>—</li>'}</ul>
         <p style="color:#8a8178;font-size:11px">Pregled (demo režim) — stvarni izgled generiše servis.</p>

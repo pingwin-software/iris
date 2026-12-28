@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LosBobes/iris/iris-api/internal/domain"
+	"github.com/LosBobes/iris/iris-api/internal/richtext"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 )
@@ -101,10 +102,12 @@ type WorkOrderPrintData struct {
 	// ClientPib and ClientMb are the client's firm identifiers (PIB and matični
 	// broj), printed under the address in the KLIJENT box. Empty when the order
 	// has no registry client or the client has not filled them in.
-	ClientPib        string
-	ClientMb         string
-	IssueDate        string
-	DescriptionLines []string
+	ClientPib string
+	ClientMb  string
+	IssueDate string
+	// DescriptionLines, FinishingLines, NoteLines and ShippingAddress print as
+	// typed (no forced capitals), with the operator's **bold** spans rendered.
+	DescriptionLines []template.HTML
 	// DescriptionColumns is how many columns the opis posla is set in (1 for a
 	// short description, more for a long product list).
 	DescriptionColumns int
@@ -117,12 +120,14 @@ type WorkOrderPrintData struct {
 	DeliveryRows    []PrintCheckRow
 	PlannedDate     string
 	BillingRows     []PrintCheckRow
-	NoteLines       []string
-	ShippingAddress string
-	Parcels         *PrintParcels
-	Completed       bool
-	CompletionDate  string
-	ExecutedBy      string
+	NoteLines       []template.HTML
+	ShippingAddress template.HTML
+	// FinishingLines is the "DORADA" box: what the finishing crew has to do.
+	FinishingLines []template.HTML
+	Parcels        *PrintParcels
+	Completed      bool
+	CompletionDate string
+	ExecutedBy     string
 
 	// Section visibility, driven by the shop's PDF configuration.
 	ShowDelivery        bool
@@ -138,6 +143,31 @@ func uppercaseLine(value *string) string {
 	}
 	trimmed := strings.TrimSpace(*value)
 	return strings.ToUpper(trimmed)
+}
+
+// typedLine is a free-text value as the operator typed it, trimmed. Only the
+// client block is still forced to capitals; everything else keeps its case.
+func typedLine(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return strings.TrimSpace(*value)
+}
+
+// richLines renders free text line by line, with **bold** spans in <strong>.
+// Blank lines are dropped.
+func richLines(text string) []template.HTML {
+	var raw []string
+	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			raw = append(raw, line)
+		}
+	}
+	lines := make([]template.HTML, 0, len(raw))
+	for _, line := range richtext.BalanceLines(raw) {
+		lines = append(lines, richtext.HTML(line))
+	}
+	return lines
 }
 
 func derefString(value *string) string {
@@ -362,10 +392,18 @@ func jobDetailsHasContent(details *domain.JobDetails) bool {
 	if details.Quantity != nil {
 		return true
 	}
-	if details.FinishingNote != nil && strings.TrimSpace(*details.FinishingNote) != "" {
-		return true
-	}
+	// The finishing note is not part of the description: it prints in its own
+	// DORADA box (buildPrintFinishingLines).
 	return false
+}
+
+// buildPrintFinishingLines returns the "DORADA" box lines: the order's
+// finishing note as typed.
+func buildPrintFinishingLines(order domain.WorkOrder) []template.HTML {
+	if order.JobDetails == nil {
+		return nil
+	}
+	return richLines(typedLine(order.JobDetails.FinishingNote))
 }
 
 // buildPrintDescriptionLines returns the "opis posla" (job description) lines
@@ -374,26 +412,25 @@ func jobDetailsHasContent(details *domain.JobDetails) bool {
 // buildPrintItemLines so the two render in distinct panels. A description
 // typed as a product list or across several lines prints one entry per line.
 // Falls back to a placeholder when there is nothing to show.
-func buildPrintDescriptionLines(order domain.WorkOrder) []string {
-	var detailLines []string
+func buildPrintDescriptionLines(order domain.WorkOrder) []template.HTML {
+	var detailLines []template.HTML
 
 	if jobDetailsHasContent(order.JobDetails) {
-		pCode := uppercaseLine(order.JobDetails.ProductCode)
+		pCode := typedLine(order.JobDetails.ProductCode)
 		pWeight := ""
 		if order.JobDetails.PaperWeightGsm != nil {
 			pWeight = fmt.Sprintf("%dG", *order.JobDetails.PaperWeightGsm)
 		}
-		dims := uppercaseLine(order.JobDetails.Dimensions)
+		dims := typedLine(order.JobDetails.Dimensions)
 		qty := ""
 		if order.JobDetails.Quantity != nil {
 			qty = fmt.Sprintf("%dKOM", *order.JobDetails.Quantity)
 		}
-		fNote := uppercaseLine(order.JobDetails.FinishingNote)
 
-		raw := []string{pCode, pWeight, dims, qty, fNote}
+		raw := []string{pCode, pWeight, dims, qty}
 		for _, l := range raw {
 			if l != "" {
-				detailLines = append(detailLines, l)
+				detailLines = append(detailLines, template.HTML(template.HTMLEscapeString(l)))
 			}
 		}
 	}
@@ -401,16 +438,20 @@ func buildPrintDescriptionLines(order domain.WorkOrder) []string {
 	if len(detailLines) > 0 {
 		return detailLines
 	}
-	var descLines []string
+	var entries []string
 	for _, entry := range splitDescriptionEntries(order.JobDescription) {
-		if line := uppercaseString(entry); line != "" {
-			descLines = append(descLines, line)
+		if line := strings.TrimSpace(entry); line != "" {
+			entries = append(entries, line)
 		}
 	}
-	if len(descLines) > 0 {
-		return descLines
+	if len(entries) == 0 {
+		return []template.HTML{"OPIS POSLA NIJE UNET"}
 	}
-	return []string{"OPIS POSLA NIJE UNET"}
+	descLines := make([]template.HTML, 0, len(entries))
+	for _, line := range richtext.BalanceLines(entries) {
+		descLines = append(descLines, richtext.HTML(line))
+	}
+	return descLines
 }
 
 // buildPrintItemRows returns the "stavke" (line items) as table rows: name plus
@@ -423,7 +464,7 @@ func buildPrintDescriptionLines(order domain.WorkOrder) []string {
 func buildPrintItemRows(order domain.WorkOrder) []PrintItemRow {
 	var rows []PrintItemRow
 	for _, item := range order.InvoiceDraft.LineItems {
-		name := uppercaseString(item.Description)
+		name := strings.TrimSpace(item.Description)
 		if name == "" {
 			continue
 		}
@@ -454,22 +495,15 @@ func buildPrintItemRows(order domain.WorkOrder) []PrintItemRow {
 	return rows
 }
 
-func buildPrintNoteLines(order domain.WorkOrder) []string {
-	var lines []string
-	noteVal := uppercaseLine(order.Note)
-	if noteVal != "" {
-		lines = append(lines, noteVal)
-	}
+func buildPrintNoteLines(order domain.WorkOrder) []template.HTML {
+	lines := richLines(typedLine(order.Note))
 
 	for _, note := range order.CustomerNotes {
-		bodyVal := uppercaseString(note.Body)
-		if bodyVal != "" {
-			lines = append(lines, bodyVal)
-		}
+		lines = append(lines, richLines(note.Body)...)
 	}
 
 	if order.BillingDocumentNumber != nil && *order.BillingDocumentNumber != "" {
-		lines = append(lines, "BROJ DOKUMENTA: "+*order.BillingDocumentNumber)
+		lines = append(lines, template.HTML(template.HTMLEscapeString("BROJ DOKUMENTA: "+*order.BillingDocumentNumber)))
 	}
 
 	return lines
@@ -534,7 +568,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
       border-bottom: 2px solid #000;
       padding: 0 0 2mm;
       text-align: center;
-      font-size: 32px;
+      font-size: 28px;
       font-weight: 800;
       letter-spacing: 0;
     }
@@ -649,7 +683,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
     }
 
     .work-order-print-date {
-      font-size: 23px;
+      font-size: 20px;
       font-weight: 700;
       letter-spacing: 0;
     }
@@ -668,7 +702,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
     }
 
     .work-order-print-description-lines {
-      font-size: 24px;
+      font-size: 20px;
       font-weight: 400;
       line-height: 1.22;
       overflow-wrap: anywhere;
@@ -716,7 +750,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
     }
 
     .work-order-print-job-lines {
-      font-size: 24px;
+      font-size: 19px;
       font-weight: 400;
       line-height: 1.22;
       overflow-wrap: anywhere;
@@ -771,7 +805,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
        never touch the previous column. Scoped under the table so this padding
        wins over the shared cell-padding shorthand above. */
     .work-order-print-items-table .work-order-print-col-num {
-      width: 30mm;
+      width: 25mm;
       padding-left: 3mm;
       text-align: right;
       white-space: nowrap;
@@ -790,7 +824,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
     }
 
     .work-order-print-contact {
-      font-size: 25px;
+      font-size: 20px;
       font-weight: 800;
       line-height: 1.1;
       overflow-wrap: anywhere;
@@ -800,7 +834,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
       margin-top: 3mm;
       border-top: 2px solid #000;
       padding-top: 2mm;
-      font-size: 26px;
+      font-size: 22px;
       font-weight: 800;
       letter-spacing: 0;
       overflow-wrap: anywhere;
@@ -850,14 +884,14 @@ const htmlTemplateStr = `<!DOCTYPE html>
       align-content: center;
       justify-content: start;
       flex: 0 0 auto;
-      min-height: 22mm;
+      min-height: 19mm;
       border-top: 2px solid #000;
       padding: 2mm 2mm 2mm 5mm;
     }
 
     .work-order-print-billing-row {
       display: contents;
-      font-size: 21px;
+      font-size: 18px;
       font-weight: 800;
       line-height: 1.25;
     }
@@ -868,11 +902,11 @@ const htmlTemplateStr = `<!DOCTYPE html>
     }
 
     .work-order-print-mark {
-      min-height: 6.5mm;
+      min-height: 5.5mm;
       margin: 0.5mm 0;
       border: 1px solid #000;
       padding-left: 2mm;
-      font-size: 25px;
+      font-size: 20px;
       line-height: 1.05;
     }
 
@@ -880,7 +914,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
       display: grid;
       grid-template-columns: 78mm 1fr;
       flex: 0 0 auto;
-      min-height: 26mm;
+      min-height: 24mm;
       border-top: 2px solid #000;
     }
 
@@ -905,9 +939,9 @@ const htmlTemplateStr = `<!DOCTYPE html>
 
     .work-order-print-note-lines,
     .work-order-print-address {
-      margin-top: 3mm;
-      font-size: 23px;
-      font-weight: 800;
+      margin-top: 2mm;
+      font-size: 17px;
+      font-weight: 400;
       line-height: 1.2;
       overflow-wrap: anywhere;
     }
@@ -946,8 +980,38 @@ const htmlTemplateStr = `<!DOCTYPE html>
       line-height: 2.1;
     }
 
-    .work-order-print-delivery-spacer {
+    /* The DORADA box fills the free top of the delivery column, under PAKETI. Its
+       text shrinks to fit (auto-fit script), like opis posla and stavke. */
+    .work-order-print-finishing {
+      display: flex;
       flex: 1 1 auto;
+      min-height: 12mm;
+      flex-direction: column;
+      overflow: hidden;
+      border-bottom: 1px solid #000;
+      padding: 2mm 3mm;
+    }
+
+    /* With the delivery column switched off it is a row of the left stack, shown
+       only when there is something to finish. */
+    .work-order-print-finishing-solo {
+      flex: 0 0 auto;
+      max-height: 30mm;
+      border-top: 2px solid #000;
+      border-bottom: 0;
+    }
+
+    .work-order-print-finishing-lines {
+      margin-top: 1.5mm;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+
+    /* Text prints as typed; bold is whatever the operator marked. */
+    .work-order-print-sheet strong {
+      font-weight: 800;
     }
 
     .work-order-print-signatures {
@@ -1030,7 +1094,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
       border-bottom: 1px solid #000;
       padding-top: 2mm;
       text-align: center;
-      font-size: 21px;
+      font-size: 18px;
       font-style: italic;
       line-height: 1;
     }
@@ -1122,6 +1186,8 @@ const htmlTemplateStr = `<!DOCTYPE html>
         </div>
         {{end}}
 
+        {{if and .FinishingLines (not .ShowDelivery)}}{{template "finishing" .}}{{end}}
+
         <div class="work-order-print-notes-row{{if not .ShowShippingAddress}} work-order-print-notes-row-solo{{end}}">
           <div class="work-order-print-note-box">
             <div class="work-order-print-label">NAPOMENA</div>
@@ -1146,7 +1212,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
       {{if .ShowDelivery}}
       <div class="work-order-print-delivery-box">
         {{if .Parcels}}{{template "parcels" .Parcels}}{{end}}
-        <div class="work-order-print-delivery-spacer"></div>
+        {{template "finishing" .}}
         {{range .DeliveryRows}}
           <div class="work-order-print-check-row">
             <span>{{.Label}}</span>
@@ -1238,6 +1304,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
       }
       fit('.work-order-print-job-description', '.work-order-print-description-lines');
       fit('.work-order-print-job-items', '.work-order-print-job-lines');
+      fit('.work-order-print-finishing', '.work-order-print-finishing-lines');
       splitItems();
       // Shrink any numeric stavke cell whose value is too wide for its fixed
       // column, so large figures scale down instead of overflowing.
@@ -1255,6 +1322,14 @@ const htmlTemplateStr = `<!DOCTYPE html>
   </script>
 </body>
 </html>
+{{define "finishing"}}
+<div class="work-order-print-finishing{{if not .ShowDelivery}} work-order-print-finishing-solo{{end}}">
+  <div class="work-order-print-label">DORADA</div>
+  <div class="work-order-print-finishing-lines">
+    {{range .FinishingLines}}<div>{{.}}</div>{{end}}
+  </div>
+</div>
+{{end}}
 {{define "parcels"}}
 <div class="work-order-print-parcels{{if .Blank}} work-order-print-parcels-blank{{end}}">
   <div class="work-order-print-label">PAKETI</div>
@@ -1281,7 +1356,7 @@ var parsedTemplate = template.Must(template.New("work_order").Funcs(template.Fun
 // delivery address is meant to be a separate destination, and the client's own
 // address is shown at the top of the nalog (under the client name).
 func ResolvePrintShippingAddress(order domain.WorkOrder) string {
-	return uppercaseLine(order.Shipping.ShippingAddress)
+	return typedLine(order.Shipping.ShippingAddress)
 }
 
 // PrintParcels is the "PAKETI" box: the packages the order is sent in with each
@@ -1399,12 +1474,13 @@ func RenderWorkOrderHTML(order domain.WorkOrder, printCtx PrintContext, settings
 		ItemHeaders:        itemHeaders,
 		ItemLines:          itemLines,
 		TotalPrice:         formatPrintPrice(order.Price),
-		ContactPerson:      uppercaseLine(order.ContactPerson),
+		ContactPerson:      typedLine(order.ContactPerson),
 		DeliveryRows:       getPrintDeliveryRows(order.Shipping, printCtx.EnumValues),
 		PlannedDate:        formatOptionalDate(plannedDate),
 		BillingRows:        getPrintBillingRows(resolveBillingDocumentType(order, settings.BillingDefaults), printCtx.EnumValues, order.IsPaid),
 		NoteLines:          buildPrintNoteLines(order),
-		ShippingAddress:    ResolvePrintShippingAddress(order),
+		ShippingAddress:    richtext.HTML(ResolvePrintShippingAddress(order)),
+		FinishingLines:     buildPrintFinishingLines(order),
 		Parcels:            ResolvePrintParcels(order.Shipping),
 		Completed:          completed,
 		CompletionDate:     formatOptionalDate(order.CompletionDate),

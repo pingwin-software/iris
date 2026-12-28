@@ -1,3 +1,4 @@
+import { stripRichText } from '@/lib/rich-text'
 import type {
   InvoiceLineItem,
   WorkOrder,
@@ -231,7 +232,7 @@ export function companyOrders(orders: WorkOrder[]): CompanyOrder[] {
         id: order.id,
         orderNumber: order.orderNumber,
         issueDate: order.issueDate,
-        jobDescription: order.jobDescription,
+        jobDescription: stripRichText(order.jobDescription),
         status: order.status,
         revenue,
         profit,
