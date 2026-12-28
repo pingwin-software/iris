@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   BillingDocumentType,
@@ -13,7 +13,10 @@ import {
   normalizePrintItemColumns,
   type BillingDefaults,
   type PrintItemColumn,
+  type PrintLayout,
+  type PrintLayoutBlockId,
 } from "@/types/settings";
+import { printBlockStyle } from "@/lib/print-layout";
 import { formatWorkOrderDate } from "@/shared/utils/work-orders";
 import {
   printDescriptionColumns,
@@ -405,14 +408,25 @@ export function WorkOrderPrintSheet({
   order,
   locations = [],
   customer = null,
+  layout: layoutOverride,
 }: {
   order: WorkOrder;
   locations?: Location[];
   /** Registry client behind the order, for the PIB / matični broj line. */
   customer?: Customer | null;
+  /**
+   * Draws the sheet from this layout instead of the organization's stored one
+   * (the layout editor previews unsaved arrangements); `null` forces the
+   * built-in sheet.
+   */
+  layout?: PrintLayout | null;
 }): React.JSX.Element {
   const { t } = useTranslation();
-  const { pdfSections, billingDefaults, printItemColumns } = useOrganization();
+  const { pdfSections, billingDefaults, printItemColumns, printLayout } =
+    useOrganization();
+  // An organization's own arrangement (D-031) replaces the built-in sheet; the
+  // API's PDF template makes the same choice from the same stored value.
+  const layout = layoutOverride === undefined ? (printLayout ?? null) : layoutOverride;
   const { values: enumValues } = useEnumValues();
   const descriptionLines = buildPrintDescriptionLines(order);
   const descriptionColumns = printDescriptionColumns(descriptionLines.length);
@@ -449,6 +463,7 @@ export function WorkOrderPrintSheet({
   const finishingLinesRef = useRef<HTMLDivElement>(null);
   const deliveryBoxRef = useRef<HTMLDivElement>(null);
   const checkRowsRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   // The DORADA box: always in the delivery column (blank for a pen when the
   // order has no finishing note); as a row of the left stack only when filled.
   const finishingBox = (
@@ -469,7 +484,20 @@ export function WorkOrderPrintSheet({
       </div>
     </div>
   );
-  useLayoutEffect(() => {
+  const fitSheet = useCallback(() => {
+    if (gridRef.current) {
+      // An organization's own layout: every block shrinks its marked content to
+      // its fixed box. Mirrors the grid branch of the PDF template's script.
+      gridRef.current
+        .querySelectorAll<HTMLElement>(":scope > .work-order-print-block")
+        .forEach((block) => {
+          fitPanelFont(block, block.querySelector<HTMLElement>("[data-print-fit]"));
+        });
+      fitCellWidths(
+        gridRef.current.querySelector<HTMLElement>(".work-order-print-job-lines"),
+      );
+      return;
+    }
     fitPanelFont(descPanelRef.current, descLinesRef.current);
     fitPanelFont(itemsPanelRef.current, itemLinesRef.current);
     fitPanelFont(finishingPanelRef.current, finishingLinesRef.current);
@@ -478,18 +506,227 @@ export function WorkOrderPrintSheet({
     // After the panel-level vertical fit, shrink any numeric cell whose value is
     // too wide for its fixed column.
     fitCellWidths(itemLinesRef.current);
+  }, []);
+  useLayoutEffect(() => {
+    fitSheet();
   });
+  // On the order page the sheet is hidden until the browser prints, and a
+  // hidden sheet measures nothing: fit again once the print styles apply.
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const printMedia = window.matchMedia("print");
+    printMedia.addEventListener("change", fitSheet);
+    return () => printMedia.removeEventListener("change", fitSheet);
+  }, [fitSheet]);
+  const title = (
+    <h1 className="work-order-print-title">
+      {t("workOrders.print.title")}
+      {order.orderNumber && (
+        <span className="work-order-print-number">{order.orderNumber}</span>
+      )}
+    </h1>
+  );
+  if (layout) {
+    const blockContent: Record<PrintLayoutBlockId, React.ReactNode> = {
+      client: (
+        <>
+          <div className="work-order-print-label">{t("workOrders.print.client")}</div>
+          <div className="work-order-print-block-content" data-print-fit>
+            <div className="work-order-print-client-name">
+              {uppercaseLine(order.clientName)}
+            </div>
+            {clientAddress && (
+              <div className="work-order-print-client-address">{clientAddress}</div>
+            )}
+            {(clientPib || clientMb) && (
+              <div className="work-order-print-client-ids">
+                {clientPib && <span>{t("workOrders.print.pib", { value: clientPib })}</span>}
+                {clientMb && <span>{t("workOrders.print.mb", { value: clientMb })}</span>}
+              </div>
+            )}
+          </div>
+        </>
+      ),
+      issueDate: (
+        <>
+          <div className="work-order-print-date" data-print-fit>
+            {formatOptionalDate(order.issueDate)}
+          </div>
+          <div className="work-order-print-label">{t("workOrders.print.issueDate")}</div>
+        </>
+      ),
+      completionDate: (
+        <>
+          <div className="work-order-print-date" data-print-fit>
+            {formatOptionalDate(plannedDate)}
+          </div>
+          <div className="work-order-print-label">{t("workOrders.print.plannedDate")}</div>
+        </>
+      ),
+      description: (
+        <>
+          <div className="work-order-print-label">
+            {t("workOrders.print.jobDescription")}
+          </div>
+          <div
+            className={cn(
+              "work-order-print-block-content",
+              descriptionColumns > 1 && "work-order-print-description-columns",
+            )}
+            style={descriptionColumns > 1 ? { columnCount: descriptionColumns } : undefined}
+            data-print-fit
+          >
+            {descriptionLines.map((line, index) => (
+              <div key={index}>
+                <RichText text={line} />
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+      items: (
+        <>
+          <div className="work-order-print-label">{t("workOrders.print.items")}</div>
+          <div className="work-order-print-job-lines" data-print-fit>
+            <table className="work-order-print-items-table">
+              <thead>
+                <tr>
+                  <th className="work-order-print-col-name">
+                    {t("workOrders.print.itemsTable.name")}
+                  </th>
+                  {itemColumns.map((column) => (
+                    <th key={column} className="work-order-print-col-num">
+                      {printItemColumnLabel(column)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {itemRows.map((row, index) => (
+                  <tr key={`${index}-${row.name}`}>
+                    <td className="work-order-print-col-name">
+                      <span className="work-order-print-item-number">{index + 1}.</span>
+                      <span className="work-order-print-item-text">
+                        <RichText text={row.name} />
+                      </span>
+                    </td>
+                    {itemColumns.map((column) => (
+                      <td key={column} className="work-order-print-col-num">
+                        {printItemCell(row, column)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="work-order-print-job-footer">
+            {order.contactPerson && (
+              <div className="work-order-print-contact">
+                {typedLine(order.contactPerson)}
+              </div>
+            )}
+            {totalPrice && <div className="work-order-print-total">{totalPrice}</div>}
+          </div>
+        </>
+      ),
+      billing: (
+        <div className="work-order-print-block-content" data-print-fit>
+          {billingRows.map((row) => (
+            <div className="work-order-print-billing-row" key={row.label}>
+              <span>{row.label}</span>
+              <span className="work-order-print-mark">{row.checked ? "X" : ""}</span>
+            </div>
+          ))}
+        </div>
+      ),
+      finishing: (
+        <>
+          <div className="work-order-print-label">{t("workOrders.print.finishing")}</div>
+          <div className="work-order-print-block-content" data-print-fit>
+            {finishingLines.map((line, index) => (
+              <div key={index}>
+                <RichText text={line} />
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+      parcels: parcels ? (
+        <div className="work-order-print-block-content" data-print-fit>
+          <PrintParcelsBox parcels={parcels} />
+        </div>
+      ) : (
+        <div className="work-order-print-label">{t("workOrders.print.parcels")}</div>
+      ),
+      delivery: (
+        <div className="work-order-print-block-content" data-print-fit>
+          {deliveryRows.map((row) => (
+            <div className="work-order-print-check-row" key={row.label}>
+              <span>{row.label}</span>
+              <PrintCheckBox checked={row.checked} />
+            </div>
+          ))}
+        </div>
+      ),
+      note: (
+        <>
+          <div className="work-order-print-label">{t("workOrders.print.note")}</div>
+          <div className="work-order-print-block-content" data-print-fit>
+            {noteLines.map((line, index) => (
+              <div key={index}>
+                <RichText text={line} />
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+      shippingAddress: (
+        <>
+          <div className="work-order-print-label">{t("workOrders.print.shipTo")}</div>
+          <div className="work-order-print-block-content" data-print-fit>
+            {shippingAddress && <RichText text={shippingAddress} />}
+          </div>
+        </>
+      ),
+      signature: (
+        <div className="work-order-print-signature">
+          <div className="work-order-print-label work-order-print-align-right">
+            {t("workOrders.print.signatory")}
+          </div>
+          <div className="work-order-print-signature-value" data-print-fit>
+            {order.executedBy ?? ""}
+          </div>
+        </div>
+      ),
+    };
+    return (
+      <section
+        aria-label={t("workOrders.print.ariaLabel", { order: order.orderNumber })}
+        className="work-order-print-sheet work-order-print-sheet-grid"
+      >
+        {title}
+        <div className="work-order-print-grid" ref={gridRef}>
+          {layout.blocks.map((block) => (
+            <div
+              key={block.id}
+              className={`work-order-print-block work-order-print-block-${block.id}`}
+              data-block={block.id}
+              style={printBlockStyle(block)}
+            >
+              {blockContent[block.id]}
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
   return (
     <section
       aria-label={t("workOrders.print.ariaLabel", { order: order.orderNumber })}
       className="work-order-print-sheet"
     >
-      <h1 className="work-order-print-title">
-        {t("workOrders.print.title")}
-        {order.orderNumber && (
-          <span className="work-order-print-number">{order.orderNumber}</span>
-        )}
-      </h1>
+      {title}
 
       {/* KLIJENT + dates and OPIS POSLA span the full sheet width, above the
           two-column lower area (stavke/billing/notes beside the checklist). */}

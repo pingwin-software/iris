@@ -1267,8 +1267,10 @@ const htmlTemplateStr = `<!DOCTYPE html>
       font-size: 15px;
     }
 
+    /* Rows share the spare height but never shrink below their label, so a
+       list that is too long overflows the block and the fit pass shrinks it. */
     .work-order-print-block .work-order-print-check-row {
-      flex: 1 1 auto;
+      flex: 1 0 auto;
       min-height: 1.7em;
       font-size: 1em;
     }

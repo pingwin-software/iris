@@ -1076,6 +1076,173 @@
     font-style: italic;
     line-height: 1;
   }
+
+  /* print-grid:start */
+  /* The sheet drawn from an organization's own layout (D-031): one bordered
+     box per block on a 12 x 24 grid. This section is kept identical in
+     apps/web/src/assets/main.css and iris-api/internal/reports/work_order_pdf.go
+     (print-grid-css.test.ts compares them). Sizes inside a block are in em of
+     its [data-print-fit] element, so shrinking that one font size compresses
+     the whole block. */
+  .work-order-print-sheet-grid .work-order-print-title {
+    border-bottom: 0;
+  }
+
+  .work-order-print-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: repeat(24, minmax(0, 1fr));
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 1px 1px 0;
+  }
+
+  /* Neighbors share one line: each block overlaps the next by its border. */
+  .work-order-print-block {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 -1px -1px 0;
+    overflow: hidden;
+    border: 1px solid #000;
+    padding: 1.5mm 2.5mm;
+  }
+
+  .work-order-print-block > .work-order-print-label {
+    flex: 0 0 auto;
+    margin-bottom: 1mm;
+  }
+
+  .work-order-print-block-content {
+    min-width: 0;
+    font-weight: 400;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .work-order-print-block-client .work-order-print-block-content {
+    font-size: 22px;
+  }
+
+  .work-order-print-block .work-order-print-client-name {
+    padding: 0;
+    font-size: 1em;
+  }
+
+  .work-order-print-block .work-order-print-client-address {
+    padding: 0.5mm 0 0;
+    font-size: 0.55em;
+  }
+
+  .work-order-print-block .work-order-print-client-ids {
+    padding: 0.5mm 0 0;
+    font-size: 0.5em;
+  }
+
+  .work-order-print-block-issueDate,
+  .work-order-print-block-completionDate {
+    align-items: center;
+    justify-content: center;
+    gap: 0.5mm;
+    padding: 0.5mm 1mm;
+    text-align: center;
+  }
+
+  .work-order-print-block-issueDate > .work-order-print-label,
+  .work-order-print-block-completionDate > .work-order-print-label {
+    margin-bottom: 0;
+  }
+
+  .work-order-print-block-description .work-order-print-block-content {
+    font-size: 20px;
+    line-height: 1.22;
+  }
+
+  .work-order-print-block-items {
+    padding: 2mm 4mm;
+  }
+
+  .work-order-print-block-billing .work-order-print-block-content {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: auto minmax(8mm, 55mm);
+    align-content: center;
+    justify-content: start;
+    column-gap: 5mm;
+    font-size: 18px;
+  }
+
+  .work-order-print-block .work-order-print-billing-row {
+    font-size: 1em;
+  }
+
+  .work-order-print-block .work-order-print-mark {
+    min-height: 1.15em;
+    margin: 0.1em 0;
+    font-size: 1.1em;
+  }
+
+  .work-order-print-block-finishing .work-order-print-block-content {
+    font-size: 16px;
+  }
+
+  .work-order-print-block-parcels .work-order-print-block-content {
+    font-size: 14px;
+  }
+
+  .work-order-print-block .work-order-print-parcels {
+    border-bottom: 0;
+    padding: 0;
+    font-size: 1em;
+  }
+
+  .work-order-print-block .work-order-print-parcels-count {
+    font-size: 1.3em;
+  }
+
+  .work-order-print-block-delivery {
+    padding: 0;
+  }
+
+  .work-order-print-block-delivery .work-order-print-block-content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    font-size: 15px;
+  }
+
+  /* Rows share the spare height but never shrink below their label, so a
+     list that is too long overflows the block and the fit pass shrinks it. */
+  .work-order-print-block .work-order-print-check-row {
+    flex: 1 0 auto;
+    min-height: 1.7em;
+    font-size: 1em;
+  }
+
+  .work-order-print-block .work-order-print-check-row:last-child {
+    border-bottom: 0;
+  }
+
+  .work-order-print-block-note .work-order-print-block-content,
+  .work-order-print-block-shippingAddress .work-order-print-block-content {
+    font-size: 17px;
+  }
+
+  .work-order-print-block-signature {
+    align-items: flex-end;
+    justify-content: flex-end;
+  }
+
+  .work-order-print-signature {
+    width: 50%;
+  }
+
+  .work-order-print-block .work-order-print-signature-value {
+    min-height: 1.6em;
+    padding-top: 0.3em;
+  }
+  /* print-grid:end */
 }
 
 /* Process graph editor (React Flow). The library's base stylesheet is
