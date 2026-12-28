@@ -2,6 +2,12 @@
 
 All notable changes to Iris. Generated from `.changeset/` files on merge to main; do not edit released entries by hand.
 
+## 2.32.1 — 2026-12-28
+
+### Patch
+
+- Redesign the public /home/propisi regulations guide to match the /home editorial theme.
+
 ## 2.32.0 — 2026-12-28
 
 ### Minor
