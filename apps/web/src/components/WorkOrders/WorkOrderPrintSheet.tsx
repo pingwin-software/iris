@@ -409,6 +409,7 @@ export function WorkOrderPrintSheet({
   locations = [],
   customer = null,
   layout: layoutOverride,
+  screen = false,
 }: {
   order: WorkOrder;
   locations?: Location[];
@@ -420,6 +421,8 @@ export function WorkOrderPrintSheet({
    * built-in sheet.
    */
   layout?: PrintLayout | null;
+  /** Shows the sheet on screen too (the layout editor); otherwise print only. */
+  screen?: boolean;
 }): React.JSX.Element {
   const { t } = useTranslation();
   const { pdfSections, billingDefaults, printItemColumns, printLayout } =
@@ -704,7 +707,10 @@ export function WorkOrderPrintSheet({
     return (
       <section
         aria-label={t("workOrders.print.ariaLabel", { order: order.orderNumber })}
-        className="work-order-print-sheet work-order-print-sheet-grid"
+        className={cn(
+          "work-order-print-sheet work-order-print-sheet-grid",
+          screen && "work-order-print-sheet-screen",
+        )}
       >
         {title}
         <div className="work-order-print-grid" ref={gridRef}>
@@ -725,7 +731,7 @@ export function WorkOrderPrintSheet({
   return (
     <section
       aria-label={t("workOrders.print.ariaLabel", { order: order.orderNumber })}
-      className="work-order-print-sheet"
+      className={cn("work-order-print-sheet", screen && "work-order-print-sheet-screen")}
     >
       {title}
 

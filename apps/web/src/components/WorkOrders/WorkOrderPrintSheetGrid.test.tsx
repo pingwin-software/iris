@@ -185,6 +185,20 @@ describe("WorkOrderPrintSheet with a stored layout", () => {
     expect(listeners.size).toBe(0);
   });
 
+  it("shows itself on screen only when asked", () => {
+    const hidden = render(<WorkOrderPrintSheet order={order} layout={defaultPrintLayout()} />);
+    expect(hidden.container.querySelector(".work-order-print-sheet")).not.toHaveClass(
+      "work-order-print-sheet-screen",
+    );
+    hidden.unmount();
+    const shown = render(
+      <WorkOrderPrintSheet order={order} layout={defaultPrintLayout()} screen />,
+    );
+    expect(shown.container.querySelector(".work-order-print-sheet")).toHaveClass(
+      "work-order-print-sheet-screen",
+    );
+  });
+
   it("keeps the built-in sheet while no layout is stored", () => {
     const { container } = render(<WorkOrderPrintSheet order={order} />);
     expect(container.querySelector(".work-order-print-sheet")).not.toHaveClass(
