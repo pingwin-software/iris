@@ -1705,7 +1705,7 @@ export const en: typeof sr = {
     entries: {
       printLayout: {
         title: 'Arrange the work order yourself',
-        body: '**Settings** has a new card, **Work order layout**. It opens the real work order sheet, where you **drag** the blocks (client, items, finishing, note…) where you want them, **resize** them by an edge and switch off the ones you do not need with **x**. The sheet is filled with your own orders, the longest one included, so you see at once what fits. **Undo** takes a step back and **Back to default** brings the built-in layout back. Nothing changes on paper until you click **Save layout**. We finished our design; feel free to fix it.',
+        body: '**Settings** has a new card, **Work order layout**. It opens the real work order sheet, where you **drag** the blocks (client, items, finishing, note…) where you want them, **resize** them by an edge and switch off the ones you do not need with **x**. The sheet is filled with your own orders, the longest one included, so you see at once what fits. What does not fit in a block is not lost: the block says **continued on the next page**, and there it is printed in full. **Undo** takes a step back and **Back to default** brings the built-in layout back. Nothing changes on paper until you click **Save layout**. We finished our design; feel free to fix it.',
       },
       orderFormatting: {
         title: 'Orders print the way you type them',

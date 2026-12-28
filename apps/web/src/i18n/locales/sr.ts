@@ -1704,7 +1704,7 @@ export const sr = {
     entries: {
       printLayout: {
         title: 'Nalog sada rasporedite sami',
-        body: 'U **Podešavanjima** je nova kartica **Izgled naloga**. Otvori se pravi list radnog naloga, pa blokove (klijent, stavke, dorada, napomena…) **prevlačite** gde vam odgovara, **razvlačite** za ivicu, a one koji vam ne trebaju isključite na **x**. List se puni vašim nalozima, pa i najdužim, da odmah vidite šta staje. **Poništi** vraća korak unazad, a **Vrati na podrazumevano** ugrađeni izgled. Dok ne kliknete **Sačuvaj raspored**, na papiru se ništa ne menja. Mi smo svoj dizajn završili, vi ga slobodno popravite.',
+        body: 'U **Podešavanjima** je nova kartica **Izgled naloga**. Otvori se pravi list radnog naloga, pa blokove (klijent, stavke, dorada, napomena…) **prevlačite** gde vam odgovara, **razvlačite** za ivicu, a one koji vam ne trebaju isključite na **x**. List se puni vašim nalozima, pa i najdužim, da odmah vidite šta staje. Što ne stane u blok ne nestaje: na bloku piše **nastavak na sledećoj strani**, a tamo je odštampano celo. **Poništi** vraća korak unazad, a **Vrati na podrazumevano** ugrađeni izgled. Dok ne kliknete **Sačuvaj raspored**, na papiru se ništa ne menja. Mi smo svoj dizajn završili, vi ga slobodno popravite.',
       },
       orderFormatting: {
         title: 'Nalog se štampa kako ga otkucate',

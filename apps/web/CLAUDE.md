@@ -91,7 +91,10 @@ vars and must not be committed.
   `lib/print-layout.ts` (twin of the API's `internal/printlayout`), grid CSS in the marked `print-grid`
   section of `main.css` (kept identical to the PDF template's). The sheet's rules are **not** inside
   `@media print` (only the page-level ones are): the sheet is hidden on screen unless it gets `screen`,
-  so its text fit also runs when the print styles apply. **Editor**: `/settings/print-layout`
+  so its text fit also runs when the print styles apply. A block that still does not fit gets `data-overflow`
+  (its marker shows) and, outside the editor's preview, a copy on a continuation page rendered from state;
+  the print rules turn the app shell around a printed sheet into plain blocks (`:has`), or the shell would
+  clip the print to one page. **Editor**: `/settings/print-layout`
   (`pages/PrintLayoutPage.tsx`, admins, desktop; card `settings/PrintLayoutSettings.tsx` replaced the PDF
   sections list). `components/print-layout/PrintLayoutCanvas.tsx` shows the real sheet scaled, under
   handles on the same grid; every change comes from the pure engine `lib/print-layout-editor.ts`
