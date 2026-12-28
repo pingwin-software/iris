@@ -592,7 +592,7 @@ export function WorkOrderPrintSheet({
                           {index + 1}.
                         </span>
                         <span className="work-order-print-item-text">
-                          {row.name}
+                          <RichText text={row.name} />
                         </span>
                       </td>
                       {itemColumns.map((column) => (

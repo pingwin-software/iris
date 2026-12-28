@@ -660,7 +660,7 @@ func ProfitByItem(orders []domain.WorkOrder, col *collate.Collator) domain.Dashb
 		lines := orders[i].InvoiceDraft.LineItems
 		for j := range lines {
 			line := &lines[j]
-			name := strings.TrimSpace(line.Description)
+			name := strings.TrimSpace(richtext.Strip(line.Description))
 			if name == "" {
 				name = "—"
 			}

@@ -183,7 +183,7 @@ export function profitByItem(orders: WorkOrder[]): ItemProfitBreakdown {
   const rows = new Map<string, ItemProfit>()
   for (const order of orders) {
     for (const line of order.invoiceDraft.lineItems) {
-      const name = line.description.trim() || '—'
+      const name = stripRichText(line.description).trim() || '—'
       const baseKey = line.catalogItemId ?? `desc:${name.toLowerCase()}`
       const groupKey = `${line.kind}:${baseKey}`
       const row =

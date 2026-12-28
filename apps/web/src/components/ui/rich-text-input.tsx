@@ -15,6 +15,10 @@ interface RichTextInputProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  /** Classes for the positioning wrapper (e.g. flex sizing in a row). */
+  wrapperClassName?: string;
+  /** Where the bar opens; "below" for a field at the top edge of a clipping card. */
+  toolbarPlacement?: "above" | "below";
   style?: React.CSSProperties;
   "aria-label"?: string;
   "aria-labelledby"?: string;
@@ -91,6 +95,8 @@ export function RichTextInput({
   placeholder,
   disabled = false,
   className,
+  wrapperClassName,
+  toolbarPlacement = "above",
   style,
   ...aria
 }: RichTextInputProps): React.JSX.Element {
@@ -174,7 +180,7 @@ export function RichTextInput({
   };
 
   return (
-    <div className="group/rich relative">
+    <div className={cn("group/rich relative", wrapperClassName)}>
       <div
         ref={editorRef}
         id={id}
@@ -208,7 +214,10 @@ export function RichTextInput({
           // Shown only while typing in the field. The buttons keep the
           // selection (no focus on mouse down) and stay out of the tab order
           // so tabbing through the form is unchanged; Ctrl+B covers bold.
-          className="absolute -top-7 right-0 z-10 hidden items-center gap-0.5 rounded-md border border-border bg-card p-0.5 shadow-sm group-focus-within/rich:flex"
+          className={cn(
+            "absolute right-0 z-10 hidden items-center gap-0.5 rounded-md border border-border bg-card p-0.5 shadow-sm group-focus-within/rich:flex",
+            toolbarPlacement === "below" ? "top-full mt-1" : "-top-7",
+          )}
           onMouseDown={(event) => event.preventDefault()}
         >
           <button

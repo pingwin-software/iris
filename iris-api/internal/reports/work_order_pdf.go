@@ -1158,7 +1158,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
               <tbody>
                 {{range $i, $row := .ItemLines}}
                   <tr>
-                    <td class="work-order-print-col-name"><span class="work-order-print-item-number">{{inc $i}}.</span><span class="work-order-print-item-text">{{$row.Name}}</span></td>
+                    <td class="work-order-print-col-name"><span class="work-order-print-item-number">{{inc $i}}.</span><span class="work-order-print-item-text">{{rich $row.Name}}</span></td>
                     {{range $row.Values}}<td class="work-order-print-col-num">{{.}}</td>{{end}}
                   </tr>
                 {{end}}
@@ -1349,6 +1349,8 @@ const htmlTemplateStr = `<!DOCTYPE html>
 var parsedTemplate = template.Must(template.New("work_order").Funcs(template.FuncMap{
 	// inc renders a 1-based ordinal for enumerated stavke entries.
 	"inc": func(i int) int { return i + 1 },
+	// rich renders a stavka name as typed, with its **bold** spans.
+	"rich": richtext.HTML,
 }).Parse(htmlTemplateStr))
 
 // ResolvePrintShippingAddress returns the order's explicit delivery address only.

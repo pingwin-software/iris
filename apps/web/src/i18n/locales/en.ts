@@ -1649,7 +1649,7 @@ export const en: typeof sr = {
     entries: {
       orderFormatting: {
         title: 'Orders print the way you type them',
-        body: 'Iris no longer turns everything into **CAPITALS**: what you type in small letters prints in small letters. The **Description**, **Finishing**, **Note** and **Delivery address** fields show a small bar with **B** (or Ctrl+B) for bold and **AA** / **aa** for capitals and small letters. The client name stays in capitals. The new **Finishing** field prints on the right, under the packages, and the type on the order is a little smaller so everything fits. Caps Lock finally means something.',
+        body: 'Iris no longer turns everything into **CAPITALS**: what you type in small letters prints in small letters. The **Description**, **Finishing**, **Note** and **Delivery address** fields and the item names show a small bar with **B** (or Ctrl+B) for bold and **AA** / **aa** for capitals and small letters. The client name stays in capitals. The new **Finishing** field prints on the right, under the packages, and the type on the order is a little smaller so everything fits. Caps Lock finally means something.',
       },
       longOrderPrint: {
         title: 'Long orders no longer run off the paper',

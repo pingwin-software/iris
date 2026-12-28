@@ -13,6 +13,7 @@ import { Check, Eye, EyeOff, ListPlus, Loader2, MapPin, Package, Pencil, Plus, S
 import { toast } from "sonner";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RichText } from "@/components/ui/rich-text";
 import { RichTextInput } from "@/components/ui/rich-text-input";
 import { stripRichText } from "@/lib/rich-text";
 import {
@@ -2047,10 +2048,10 @@ export function WorkOrderForm({
                                 target="_blank"
                                 rel="noopener"
                                 title={t("workOrders.form.openCatalogItem", {
-                                  name: invoiceLineItems[index]?.description ?? "",
+                                  name: stripRichText(invoiceLineItems[index]?.description),
                                 })}
                                 aria-label={t("workOrders.form.openCatalogItem", {
-                                  name: invoiceLineItems[index]?.description ?? "",
+                                  name: stripRichText(invoiceLineItems[index]?.description),
                                 })}
                                 className="iris-focusable inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-muted px-2 text-[10px] font-medium uppercase tracking-[0.4px] text-[color:var(--iris-ink-mute)] hover:text-foreground hover:underline"
                               >
@@ -2067,18 +2068,29 @@ export function WorkOrderForm({
                               </span>
                             )}
                             {isEditingLine ? (
-                              <input
-                                id={`invoiceDraft.lineItems.${index}.description`}
-                                aria-label={t("workOrders.form.colDescription")}
-                                placeholder={t("workOrders.form.colDescription")}
-                                className="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent py-1 text-[13px] font-medium max-sm:order-last max-sm:basis-full text-foreground outline-none placeholder:font-normal placeholder:text-[color:var(--iris-ink-faint)] focus:border-border"
-                                {...register(
-                                  `invoiceDraft.lineItems.${index}.description` as const,
+                              <Controller
+                                name={`invoiceDraft.lineItems.${index}.description` as const}
+                                control={control}
+                                render={({ field }) => (
+                                  <RichTextInput
+                                    id={`invoiceDraft.lineItems.${index}.description`}
+                                    aria-label={t("workOrders.form.colDescription")}
+                                    placeholder={t("workOrders.form.colDescription")}
+                                    disabled={readOnly}
+                                    wrapperClassName="min-w-0 flex-1 max-sm:order-last max-sm:basis-full"
+                                    toolbarPlacement="below"
+                                    className="min-h-0 border-0 border-b border-transparent bg-transparent py-1 text-[13px] text-foreground outline-none focus:border-border"
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                    onBlur={field.onBlur}
+                                  />
                                 )}
                               />
                             ) : (
-                              <span className="min-w-0 flex-1 py-1 text-[13px] font-medium text-foreground max-sm:order-last max-sm:basis-full sm:truncate">
-                                {invoiceLineItems[index]?.description || (
+                              <span className="min-w-0 flex-1 py-1 text-[13px] text-foreground max-sm:order-last max-sm:basis-full sm:truncate">
+                                {invoiceLineItems[index]?.description ? (
+                                  <RichText text={invoiceLineItems[index]?.description} />
+                                ) : (
                                   <span className="font-normal text-[color:var(--iris-ink-faint)]">
                                     {t("workOrders.form.colDescription")}
                                   </span>

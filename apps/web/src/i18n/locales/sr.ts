@@ -1648,7 +1648,7 @@ export const sr = {
     entries: {
       orderFormatting: {
         title: 'Nalog se štampa kako ga otkucate',
-        body: 'Iris više ne pretvara sve u **VELIKA SLOVA**: šta otkucate malim, izađe malim. U poljima **Opis**, **Dorada**, **Napomena** i **Adresa za dostavu** pojavi se mala traka sa **B** (ili Ctrl+B) za podebljano i dugmićima **AA** i **aa** za velika i mala slova. Ime klijenta ostaje velikim slovima. Novo polje **Dorada** štampa se desno, ispod paketa, a slova na nalogu su malo sitnija da sve stane. Caps Lock sad stvarno nešto znači.',
+        body: 'Iris više ne pretvara sve u **VELIKA SLOVA**: šta otkucate malim, izađe malim. U poljima **Opis**, **Dorada**, **Napomena**, **Adresa za dostavu** i u nazivu stavke pojavi se mala traka sa **B** (ili Ctrl+B) za podebljano i dugmićima **AA** i **aa** za velika i mala slova. Ime klijenta ostaje velikim slovima. Novo polje **Dorada** štampa se desno, ispod paketa, a slova na nalogu su malo sitnija da sve stane. Caps Lock sad stvarno nešto znači.',
       },
       longOrderPrint: {
         title: 'Dugačak nalog više ne beži sa papira',

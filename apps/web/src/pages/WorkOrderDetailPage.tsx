@@ -819,12 +819,12 @@ function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
                           <Link
                             to={`/catalog/${line.catalogItemId}`}
                             className="underline-offset-2 hover:underline"
-                            title={t("workOrders.form.openCatalogItem", { name: line.description })}
+                            title={t("workOrders.form.openCatalogItem", { name: stripRichText(line.description) })}
                           >
-                            {line.description}
+                            <RichText text={line.description} />
                           </Link>
                         ) : (
-                          line.description
+                          <RichText text={line.description} />
                         )}
                       </div>
                       <div className="mt-0.5 text-[10px] uppercase tracking-[0.7px] text-[color:var(--iris-ink-mute)]">

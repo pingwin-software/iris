@@ -114,3 +114,21 @@ func TestRenderWorkOrderHTMLSetsDescriptionColumns(t *testing.T) {
 		t.Errorf("expected a two-column opis posla in the rendered sheet")
 	}
 }
+
+// A stavka name prints as typed, with the operator's bold, and is escaped.
+func TestRenderWorkOrderHTMLItemNameBold(t *testing.T) {
+	order := domain.WorkOrder{
+		JobDescription: "Etikete",
+		InvoiceDraft: domain.InvoiceDraft{LineItems: []domain.InvoiceLineItem{
+			{Description: "Vizit karte **4/4** <mat>", Quantity: 1, Unit: "kom", UnitPrice: 10},
+		}},
+	}
+	settings := domain.OrganizationSettings{PDFSections: domain.DefaultPDFSections()}
+	html, err := RenderWorkOrderHTML(order, PrintContext{}, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `Vizit karte <strong>4/4</strong> &lt;mat&gt;</span>`; !strings.Contains(html, want) {
+		t.Errorf("rendered sheet lacks %q", want)
+	}
+}

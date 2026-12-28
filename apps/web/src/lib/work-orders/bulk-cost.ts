@@ -1,3 +1,4 @@
+import { stripRichText } from "@/lib/rich-text";
 import type { InvoiceLineItem, InvoiceLineItemKind, WorkOrder } from "@/types/work-order";
 
 /** One line, on some order, that still has no cost (blocks the cost review). */
@@ -40,7 +41,7 @@ export function collectUncostedRows(orders: WorkOrder[]): UncostedRow[] {
         orderNumber: order.orderNumber,
         clientName: order.clientName,
         lineId: line.id,
-        description: line.description,
+        description: stripRichText(line.description),
         kind: line.kind,
         quantity: Number(line.quantity) || 0,
         unit: line.unit,

@@ -1575,7 +1575,7 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       const esc = (value: string): string =>
         value.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] ?? c)
       const lines = order.invoiceDraft.lineItems
-        .map((li) => `<li>${esc(li.description)} — ${li.quantity} ${esc(li.unit)}</li>`)
+        .map((li) => `<li>${esc(stripRichText(li.description))} — ${li.quantity} ${esc(li.unit)}</li>`)
         .join('')
       return `<!doctype html><html lang="sr-Latn"><head><meta charset="utf-8"><style>
         body{font-family:Geist,system-ui,sans-serif;margin:0;padding:24px;color:#24201d;background:#fff}

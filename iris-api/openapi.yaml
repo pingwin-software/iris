@@ -6766,7 +6766,8 @@ components:
           type: string
           description: >-
             Free text, printed as typed (no forced capitals). It, `note`,
-            `shipping.shippingAddress` and `jobDetails.finishingNote` may carry
+            `shipping.shippingAddress`, `jobDetails.finishingNote` and the
+            line-item `description` may carry
             `**bold**` spans, the only inline markup; the printout renders them
             and every other surface (list search and sort, CSV export, dashboard,
             public tracking) uses the text without the markers.

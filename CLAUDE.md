@@ -128,10 +128,11 @@ novo". `lib/whats-new.test.ts` checks ids, order, both languages and audiences.
   a security boundary.
 - API normalizes legacy statuses (`draft`/`active`) for old fixtures.
 - **Work-order text prints as typed** (no forced capitals, except the client block): opis posla,
-  dorada (`jobDetails.finishingNote`, its own DORADA box), napomena and adresa za dostavu may carry
-  `**bold**` spans, typed through `components/ui/rich-text-input.tsx`. Render them with `RichText` or
-  strip them (`stripRichText`, Go `internal/richtext`) on every surface that shows such a field; the
-  TS and Go helpers are twins. Line-item names carry no markup.
+  dorada (`jobDetails.finishingNote`, its own DORADA box), napomena, adresa za dostavu and line-item
+  names (`invoiceDraft.lineItems[].description`) may carry `**bold**` spans, typed through
+  `components/ui/rich-text-input.tsx`. Render them with `RichText` or strip them (`stripRichText`, Go
+  `internal/richtext`) on every surface that shows or matches such a field (catalog names, dashboard
+  grouping, cost review, and e-invoice lines when they come); the TS and Go helpers are twins.
 - **Sign-in is two-step:** `/login` asks for the organization slug and validates it
   via `GET /public/organizations/{slug}`; the device remembers it and goes to
   `/login/<slug>` (username + password, plus the org's admin-editable logo from
