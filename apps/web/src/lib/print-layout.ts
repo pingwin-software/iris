@@ -37,11 +37,11 @@ export const PRINT_LAYOUT_SPECS: readonly PrintLayoutSpec[] = [
   { id: 'items', required: true, minW: 6, minH: 4 },
   { id: 'billing', required: false, minW: 3, minH: 2 },
   { id: 'finishing', required: false, minW: 2, minH: 2 },
-  { id: 'parcels', required: false, minW: 2, minH: 2 },
-  { id: 'delivery', required: false, minW: 3, minH: 4 },
+  { id: 'parcels', required: false, minW: 2, minH: 3 },
+  { id: 'delivery', required: false, minW: 3, minH: 5 },
   { id: 'note', required: true, minW: 3, minH: 2 },
   { id: 'shippingAddress', required: false, minW: 3, minH: 2 },
-  { id: 'signature', required: false, minW: 3, minH: 1 },
+  { id: 'signature', required: false, minW: 3, minH: 2 },
 ]
 
 export function printLayoutSpec(id: string): PrintLayoutSpec | undefined {

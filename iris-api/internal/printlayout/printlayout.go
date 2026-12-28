@@ -39,11 +39,11 @@ var specs = []Spec{
 	{ID: "items", Required: true, MinW: 6, MinH: 4},
 	{ID: "billing", MinW: 3, MinH: 2},
 	{ID: "finishing", MinW: 2, MinH: 2},
-	{ID: "parcels", MinW: 2, MinH: 2},
-	{ID: "delivery", MinW: 3, MinH: 4},
+	{ID: "parcels", MinW: 2, MinH: 3},
+	{ID: "delivery", MinW: 3, MinH: 5},
 	{ID: "note", Required: true, MinW: 3, MinH: 2},
 	{ID: "shippingAddress", MinW: 3, MinH: 2},
-	{ID: "signature", MinW: 3, MinH: 1},
+	{ID: "signature", MinW: 3, MinH: 2},
 }
 
 // Specs returns every block type in sheet order.

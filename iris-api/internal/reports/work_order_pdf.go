@@ -1286,11 +1286,13 @@ const htmlTemplateStr = `<!DOCTYPE html>
 
     .work-order-print-block-signature {
       align-items: flex-end;
-      justify-content: flex-end;
     }
 
+    /* Pinned to the bottom by an auto margin, not flex-end: content too tall for
+       the block then overflows downwards, where the fit pass measures it. */
     .work-order-print-signature {
       width: 50%;
+      margin-top: auto;
     }
 
     .work-order-print-block .work-order-print-signature-value {

@@ -2,9 +2,14 @@ package reports
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/chromedp"
 
 	"github.com/LosBobes/iris/iris-api/internal/domain"
 	"github.com/LosBobes/iris/iris-api/internal/printlayout"
@@ -138,5 +143,97 @@ func TestGridLayoutLongTextStaysOnOnePage(t *testing.T) {
 	}
 	if got := pdfPageCount(pdf); got != 1 {
 		t.Errorf("expected 1 page, got %d", got)
+	}
+}
+
+// minimumLayout places every block at its minimum size, shelf by shelf.
+func minimumLayout(t *testing.T) domain.PrintLayout {
+	t.Helper()
+	layout := domain.PrintLayout{Version: printlayout.Version}
+	x, y, shelf := 0, 0, 0
+	for _, spec := range printlayout.Specs() {
+		if x+spec.MinW > printlayout.Columns {
+			x, y, shelf = 0, y+shelf, 0
+		}
+		layout.Blocks = append(layout.Blocks, domain.PrintLayoutBlock{ID: spec.ID, X: x, Y: y, W: spec.MinW, H: spec.MinH})
+		x += spec.MinW
+		shelf = max(shelf, spec.MinH)
+	}
+	if err := printlayout.Validate(layout); err != nil {
+		t.Fatalf("minimum layout is invalid: %v", err)
+	}
+	return layout
+}
+
+// evalPrintSheet opens the rendered sheet under print media in the shared
+// headless browser, lets its fit script run and evaluates js into out.
+func evalPrintSheet(t *testing.T, html, js string, out any) {
+	t.Helper()
+	execPath, err := resolveBrowserPath()
+	if err != nil {
+		t.Skipf("no headless browser: %v", err)
+	}
+	shared, err := sharedBrowser(execPath)
+	if err != nil {
+		t.Skipf("no headless browser: %v", err)
+	}
+	tab, cancelTab := chromedp.NewContext(shared)
+	defer cancelTab()
+	tab, cancelTimeout := context.WithTimeout(tab, 15*time.Second)
+	defer cancelTimeout()
+	dataURI := "data:text/html;base64," + base64.StdEncoding.EncodeToString([]byte(html))
+	if err := chromedp.Run(tab,
+		emulation.SetEmulatedMedia().WithMedia("print"),
+		chromedp.EmulateViewport(794, 1123),
+		chromedp.Navigate(dataURI),
+		chromedp.Evaluate(js, out),
+	); err != nil {
+		t.Fatalf("evaluate print sheet: %v", err)
+	}
+}
+
+// Every piece of text that lies outside its block's box, in any direction:
+// overflow to the top or left is cut without the fit pass ever seeing it.
+const textOutsideBlocksJS = `(() => {
+  const bad = [];
+  document.querySelectorAll('.work-order-print-grid > .work-order-print-block').forEach((block) => {
+    const box = block.getBoundingClientRect();
+    block.querySelectorAll('*').forEach((el) => {
+      if (el.children.length || !el.textContent.trim()) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      if (r.top < box.top - 1 || r.bottom > box.bottom + 1 || r.left < box.left - 1 || r.right > box.right + 1) {
+        bad.push(block.dataset.block + ': "' + el.textContent.trim().slice(0, 30) + '" top ' + Math.round(r.top - box.top) + ' bottom ' + Math.round(r.bottom - box.bottom));
+      }
+    });
+  });
+  return bad;
+})()`
+
+// The minimum sizes are the editor's promise that a saved sheet stays
+// readable: an ordinary order, with only the built-in delivery options, prints
+// whole even when every block is as small as the rules allow.
+func TestGridLayoutMinimumBlocksCutNothing(t *testing.T) {
+	str := func(s string) *string { return &s }
+	num := func(v float64) *float64 { return &v }
+	order := gridOrder()
+	order.ClientName = "Pekara Zlatni Klas"
+	order.JobDescription = "Roll-up stalak 85x200, štampa velikog formata"
+	order.Note = str("Zvati pre isporuke.")
+	order.ExecutedBy = str("ana.jovic")
+	order.Price = num(18100)
+	order.JobDetails = &domain.JobDetails{FinishingNote: str("Ojačati ivice")}
+	order.Shipping.ShippingAddress = str("Narodnog fronta 45, Novi Sad")
+	order.Shipping.Packages = []domain.ShippingPackage{{WeightKg: num(6.5)}, {WeightKg: num(6.5)}}
+	order.Shipping.EstimatedPostage = num(650)
+
+	html, err := RenderWorkOrderHTML(order, PrintContext{}, gridSettings(minimumLayout(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var outside []string
+	evalPrintSheet(t, html, textOutsideBlocksJS, &outside)
+	for _, line := range outside {
+		t.Errorf("text outside its block: %s", line)
 	}
 }
