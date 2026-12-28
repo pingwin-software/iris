@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -163,6 +164,7 @@ type overflowBlock struct {
 	Marker     string `json:"marker"`
 	Scrolls    bool   `json:"scrolls"`
 	Text       string `json:"text"`
+	Fit        string `json:"fit"`
 	HTML       string `json:"html"`
 	Reparsed   string `json:"reparsed"`
 }
@@ -192,7 +194,9 @@ const overflowReportJS = `(() => {
     const more = b.querySelector(':scope > .work-order-print-more');
     const probe = document.createElement('div');
     probe.innerHTML = b.innerHTML;
+    const fit = b.querySelector('[data-print-fit]');
     blocks[b.dataset.block] = {
+      fit: fit ? fit.textContent : '',
       overflow: b.hasAttribute('data-overflow'),
       markerLast: !!more && b.lastElementChild === more,
       marker: more ? more.textContent : '',
@@ -277,6 +281,66 @@ func TestGridOverflowKeepsWholeContent(t *testing.T) {
 	}
 }
 
+// assertWholePrefix checks that what a trimmed block still shows is the start
+// of its text, in order and with nothing left out, cut between two words.
+func assertWholePrefix(t *testing.T, id, shown, full string) {
+	t.Helper()
+	words := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	kept := strings.TrimSuffix(words(shown), "…")
+	full = words(full)
+	if kept == "" {
+		t.Errorf("%s: the first page shows none of the text", id)
+		return
+	}
+	if !strings.HasPrefix(full, kept) {
+		t.Errorf("%s: the first page is not the start of the text:\n shown: %q\n  full: %q", id, kept, full[:min(len(full), len(kept)+40)])
+		return
+	}
+	if rest := full[len(kept):]; rest != "" && !strings.HasPrefix(rest, " ") && !strings.HasSuffix(kept, " ") {
+		t.Errorf("%s: cut inside a word: %q|%q", id, kept[max(0, len(kept)-20):], rest[:min(len(rest), 20)])
+	}
+}
+
+// A sentence with bold words in it is cut from its end: the words people
+// make bold are the important ones and must not drop out of the middle.
+func TestGridOverflowKeepsBoldWordsInPlace(t *testing.T) {
+	sentence := "Zvati **Marka** na 061, NE zvati **Petra** jer je na odmoru, a robu ostaviti kod **portira** na ulazu dva, ne u **magacin** jer je zatvoren. "
+	plain := strings.ReplaceAll(sentence, "**", "")
+	layout := printlayout.Default()
+	for i := range layout.Blocks {
+		switch layout.Blocks[i].ID {
+		case "note":
+			layout.Blocks[i].W, layout.Blocks[i].H = 3, 2
+		case "shippingAddress":
+			layout.Blocks[i].W, layout.Blocks[i].H = 3, 2
+		case "finishing":
+			layout.Blocks[i].W, layout.Blocks[i].H = 2, 2
+		}
+	}
+	for _, repeats := range []int{3, 12, 40} {
+		typed := strings.TrimSpace(strings.Repeat(sentence, repeats))
+		full := strings.TrimSpace(strings.Repeat(plain, repeats))
+		order := gridOrder()
+		order.Note = &typed
+		order.JobDetails = &domain.JobDetails{FinishingNote: &typed}
+		order.Shipping.ShippingAddress = &typed
+		report := overflowReportOf(t, order, layout)
+		for _, id := range []string{"note", "finishing", "shippingAddress"} {
+			block := report.Blocks[id]
+			if !block.Overflow {
+				continue
+			}
+			assertWholePrefix(t, fmt.Sprintf("%s x%d", id, repeats), block.Fit, full)
+			if block.Scrolls || !block.MarkerLast {
+				t.Errorf("%s x%d: scrolls=%v markerLast=%v", id, repeats, block.Scrolls, block.MarkerLast)
+			}
+		}
+		if repeats == 40 && len(report.Marked) != 3 {
+			t.Errorf("x40: expected all three blocks to overflow, got %v", report.Marked)
+		}
+	}
+}
+
 // One paragraph with no line to drop is cut back to whole words.
 func TestGridOverflowOfOneLongParagraph(t *testing.T) {
 	layout := printlayout.Default()
@@ -295,9 +359,7 @@ func TestGridOverflowOfOneLongParagraph(t *testing.T) {
 	if !strings.Contains(block.Text, "POCETAK etikete na rolni") || strings.Contains(block.Text, "KRAJ") {
 		t.Errorf("the first page should hold a prefix of the paragraph: %q", block.Text)
 	}
-	if strings.Contains(block.Text, "rol…") || strings.Contains(block.Text, "etik…") {
-		t.Errorf("the paragraph was cut inside a word: %q", block.Text)
-	}
+	assertWholePrefix(t, "description", block.Fit, order.JobDescription)
 	for _, line := range report.Outside {
 		t.Errorf("text outside its block: %s", line)
 	}
@@ -487,5 +549,81 @@ func TestGridLayoutMinimumBlocksCutNothing(t *testing.T) {
 	evalPrintSheet(t, html, textOutsideBlocksJS, &outside)
 	for _, line := range outside {
 		t.Errorf("text outside its block: %s", line)
+	}
+}
+
+const marksReportJS = `(() => {
+  const round = (v) => Math.round(v * 100) / 100;
+  return Array.from(document.querySelectorAll('.work-order-print-sheet .work-order-print-checkbox, .work-order-print-sheet .work-order-print-mark')).map((box) => {
+    const cross = box.querySelector('svg.work-order-print-cross');
+    const b = box.getBoundingClientRect();
+    const c = cross ? cross.getBoundingClientRect() : null;
+    return {
+      kind: box.className,
+      text: box.textContent.trim(),
+      drawn: !!cross,
+      dx: c ? round((c.left + c.right) / 2 - (b.left + b.right) / 2) : 0,
+      dy: c ? round((c.top + c.bottom) / 2 - (b.top + b.bottom) / 2) : 0,
+      inside: c ? c.top >= b.top + 1 && c.bottom <= b.bottom - 1 && c.left >= b.left + 1 && c.right <= b.right - 1 : true,
+    };
+  });
+})()`
+
+// A tick is drawn, not typed: a letter sits where the font's rounded metrics
+// put it, which at the size of a long delivery list is against the top of its
+// box. The drawn mark is in the middle of the box at every size.
+func TestCheckedMarksAreDrawnInTheMiddle(t *testing.T) {
+	order := gridOrder()
+	pickup := domain.DeliveryMethodPickup
+	invoice := domain.BillingDocumentTypeInvoice
+	order.Shipping.DeliveryMethod = &pickup
+	order.Shipping.DrivesOut = true
+	order.BillingDocumentType = &invoice
+
+	small := printlayout.Default()
+	for i := range small.Blocks {
+		switch small.Blocks[i].ID {
+		case "finishing":
+			small.Blocks[i].H = 2
+		case "delivery":
+			small.Blocks[i].Y, small.Blocks[i].H = 12, 5
+		}
+	}
+	cases := map[string]domain.OrganizationSettings{
+		"built-in":       printSettings(domain.DefaultPDFSections(), "", domain.DefaultBillingDefaults()),
+		"default layout": gridSettings(printlayout.Default()),
+		"small delivery": gridSettings(small),
+	}
+	for name, settings := range cases {
+		html, err := RenderWorkOrderHTML(order, PrintContext{}, settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var marks []struct {
+			Kind   string  `json:"kind"`
+			Text   string  `json:"text"`
+			Drawn  bool    `json:"drawn"`
+			DX     float64 `json:"dx"`
+			DY     float64 `json:"dy"`
+			Inside bool    `json:"inside"`
+		}
+		evalPrintSheet(t, html, marksReportJS, &marks)
+		drawn := 0
+		for _, mark := range marks {
+			if mark.Text != "" {
+				t.Errorf("%s: %s holds the text %q", name, mark.Kind, mark.Text)
+			}
+			if !mark.Drawn {
+				continue
+			}
+			drawn++
+			if math.Abs(mark.DX) > 0.3 || math.Abs(mark.DY) > 0.3 || !mark.Inside {
+				t.Errorf("%s: the mark in %s is off centre by (%v, %v), inside=%v", name, mark.Kind, mark.DX, mark.DY, mark.Inside)
+			}
+		}
+		// VOZI SE, LIČNO and FAKTURA.
+		if drawn != 3 {
+			t.Errorf("%s: %d marks drawn, want 3 (%d boxes)", name, drawn, len(marks))
+		}
 	}
 }

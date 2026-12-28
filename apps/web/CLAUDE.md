@@ -93,6 +93,8 @@ vars and must not be committed.
   `@media print` (only the page-level ones are): the sheet is hidden on screen unless it gets `screen`,
   so its text fit also runs when the print styles apply. A block that still does not fit gets `data-overflow`
   (its marker shows) and, outside the editor's preview, a copy on a continuation page rendered from state;
+  Stavke hide the rows that do not fit (`splitItemRows`, on the built-in sheet too) and print them there. A tick is
+  the drawn `PrintCross` (the PDF's `cross` template), never a typed letter: font metrics put a letter off centre;
   the print rules turn the app shell around a printed sheet into plain blocks (`:has`), or the shell would
   clip the print to one page. **Editor**: `/settings/print-layout`
   (`pages/PrintLayoutPage.tsx`, admins, desktop; card `settings/PrintLayoutSettings.tsx` replaced the PDF

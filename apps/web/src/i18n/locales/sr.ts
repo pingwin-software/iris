@@ -2933,6 +2933,10 @@ export const sr = {
       signatory: 'IZDAO / IZVRŠILAC',
       continuation: {
         title: 'NASTAVAK',
+        itemsTitle: 'STAVKE (NASTAVAK)',
+        itemsMore_one: 'NASTAVAK NA SLEDEĆOJ STRANI: JOŠ {{count}} STAVKA →',
+        itemsMore_few: 'NASTAVAK NA SLEDEĆOJ STRANI: JOŠ {{count}} STAVKE →',
+        itemsMore_other: 'NASTAVAK NA SLEDEĆOJ STRANI: JOŠ {{count}} STAVKI →',
         more: 'NASTAVAK NA SLEDEĆOJ STRANI →',
         billing: 'VRSTA DOKUMENTA',
         delivery: 'NAČIN ISPORUKE',

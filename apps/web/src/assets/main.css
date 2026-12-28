@@ -673,6 +673,28 @@
   overflow-wrap: anywhere;
 }
 
+/* Stavke that do not fit the sheet even at the smallest font: the rows that
+   moved to the continuation page, and the note on the sheet saying how many.
+   The note keeps its height while empty, so the fit pass measures it right. */
+.work-order-print-items-continued {
+  flex: 0 0 auto;
+  min-height: 1.2em;
+  margin-top: 1.5mm;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.work-order-print-continuation-lines {
+  font-size: 11px;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+
+.work-order-print-continuation .work-order-print-items-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
 .work-order-print-title {
   position: relative;
   margin: 0;
@@ -986,17 +1008,29 @@
   overflow-wrap: anywhere;
 }
 
+/* The box is about 1.5 times the row's font. Its tick is drawn, not typed:
+   a letter sits where the font's rounded metrics put it, which in a long
+   list shrunk to fit is against the top of the box. */
 .work-order-print-checkbox {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.08em;
-  height: 1.08em;
+  width: 1.3em;
+  height: 1.3em;
   margin: 0 auto;
   border: 1px solid #000;
-  font-size: 1.4em;
-  font-weight: 900;
-  line-height: 1;
+  font-size: 1.16em;
+}
+
+.work-order-print-cross {
+  display: block;
+  flex: 0 0 auto;
+  width: 0.8em;
+  height: 0.8em;
+  overflow: visible;
+  fill: none;
+  stroke: #000;
+  stroke-width: 1.7;
 }
 
 .work-order-print-billing-box {
@@ -1023,12 +1057,13 @@
 }
 
 .work-order-print-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 5.5mm;
   margin: 0.5mm 0;
   border: 1px solid #000;
-  padding-left: 2mm;
   font-size: 20px;
-  line-height: 1.05;
 }
 
 .work-order-print-notes-row {

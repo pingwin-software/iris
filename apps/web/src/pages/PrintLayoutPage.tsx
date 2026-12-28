@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Check, Loader2, Plus, Redo2, RotateCcw, Save, TriangleAlert, Undo2 } from 'lucide-react'
@@ -251,6 +251,18 @@ function PrintLayoutPage(): React.JSX.Element {
   }
 
   const off = offBlocks(layout)
+  // A block switched off from the keyboard takes the focus with it: hand it to
+  // the button that brings the block back, unless the person is elsewhere.
+  const offKey = off.join(',')
+  const lastOff = useRef(offKey)
+  useEffect(() => {
+    const before = lastOff.current.split(',')
+    lastOff.current = offKey
+    const gone = offKey.split(',').find((id) => id !== '' && !before.includes(id))
+    const active = document.activeElement
+    if (!gone || (active && active !== document.body)) return
+    document.querySelector<HTMLElement>(`[data-tray-add="${gone}"]`)?.focus()
+  }, [offKey])
   const warnings = useMemo(() => {
     const onSheet = new Set(layout.blocks.map((block) => block.id))
     return [
@@ -258,10 +270,12 @@ function PrintLayoutPage(): React.JSX.Element {
         .filter((finding) => onSheet.has(finding.id))
         .map((finding) => ({
           key: `${finding.kind}-${finding.id}`,
+          target: `[data-handle="${finding.id}"]`,
           text: t(`settings.printLayout.warnings.${finding.kind}`, { name: blockName(finding.id) }),
         })),
       ...unprintedBlocks(layout, order).map((id) => ({
         key: `hidden-${id}`,
+        target: `[data-tray-add="${id}"]`,
         text: t('settings.printLayout.warnings.hidden', { name: blockName(id) }),
       })),
     ]
@@ -415,6 +429,7 @@ function PrintLayoutPage(): React.JSX.Element {
                           aria-label={t('settings.printLayout.tray.add', { name: blockName(id) })}
                           title={t('settings.printLayout.tray.add', { name: blockName(id) })}
                           disabled={!ready}
+                          data-tray-add={id}
                           className="iris-focusable iris-press inline-flex h-7 w-7 items-center justify-center border border-border bg-background text-foreground hover:bg-foreground hover:text-background disabled:opacity-40"
                           onClick={() => {
                             const next = addBlock(layout, id)
@@ -478,7 +493,17 @@ function PrintLayoutPage(): React.JSX.Element {
                   {warnings.map((warning) => (
                     <li key={warning.key} className="flex gap-2 text-[12px] text-foreground">
                       <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
-                      <span>{warning.text}</span>
+                      <button
+                        type="button"
+                        className="iris-focusable text-left hover:underline"
+                        onClick={() => {
+                          const target = document.querySelector<HTMLElement>(warning.target)
+                          target?.scrollIntoView?.({ block: 'nearest' })
+                          target?.focus()
+                        }}
+                      >
+                        {warning.text}
+                      </button>
                     </li>
                   ))}
                 </ul>

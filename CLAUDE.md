@@ -141,7 +141,7 @@ novo". `lib/whats-new.test.ts` checks ids, order, both languages and audiences.
   `work_order_pdf.go` and `main.css`, checked by `lib/print-grid-css.test.ts`). Saving a layout derives
   `pdfSections.delivery|billing|shippingAddress|signatures` from its blocks. A block whose content does not fit at the 9 px floor says so
   (`.work-order-print-more`) and prints whole on the continuation page under its heading (Stavke move
-  their surplus rows; a new block that can continue needs a title in `printBlockTitles` and in the web
+  their surplus rows, in the PDF and on the web sheet; ticks are a drawn SVG, `cross` / `PrintCross`, so they sit in the middle at any size; a new block that can continue needs a title in `printBlockTitles` and in the web
   sheet's `continuationTitle`). Change the print sheet in
   both branches (built-in and grid) and on both sides. Admins arrange it in Settings -> "Izgled naloga"
   (`/settings/print-layout`, web only: it saves through `PUT /settings`; details in `apps/web/CLAUDE.md`);

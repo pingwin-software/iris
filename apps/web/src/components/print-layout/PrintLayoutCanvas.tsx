@@ -358,7 +358,8 @@ export function PrintLayoutCanvas({
                       dragging === block.id ? 'cursor-grabbing' : 'cursor-grab',
                       active
                         ? 'z-10 bg-sky-500/10 ring-2 ring-sky-600 ring-inset'
-                        : 'hover:bg-sky-500/5 hover:ring-1 hover:ring-sky-500 hover:ring-inset focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-inset',
+                        : // A faint outline at rest shows what can be picked up.
+                          'ring-1 ring-sky-500/25 ring-inset hover:bg-sky-500/5 hover:ring-sky-500 focus-visible:ring-2 focus-visible:ring-sky-600',
                     )}
                     onPointerDown={(event) => startDrag(event, block, null)}
                     onPointerMove={moveDrag}

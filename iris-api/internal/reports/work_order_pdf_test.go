@@ -212,8 +212,8 @@ func TestRenderWorkOrderHTMLBillingDefault(t *testing.T) {
 		t.Fatalf("could not locate FAKTURA mark cell")
 	}
 	mark := after[markStart+len(`work-order-print-mark">`):]
-	if !strings.HasPrefix(strings.TrimSpace(mark), "X") {
-		t.Errorf("expected FAKTURA to be ticked (X) for the shop default, got %q", mark[:1])
+	if !strings.HasPrefix(strings.TrimSpace(mark), printCrossPrefix) {
+		t.Errorf("expected FAKTURA to be ticked for the shop default, got %q", mark[:20])
 	}
 }
 
@@ -443,8 +443,11 @@ func TestRenderWorkOrderHTMLBillingRows(t *testing.T) {
 	}
 }
 
-// markAfter returns the first character of the mark cell that follows the given
-// billing/payment row label.
+// How a ticked box starts: the drawn mark of the "cross" template.
+const printCrossPrefix = `<svg class="work-order-print-cross"`
+
+// markAfter returns "X" when the mark cell that follows the given
+// billing/payment row label is ticked, and "" when it is empty.
 func markAfter(t *testing.T, html, label string) string {
 	t.Helper()
 	rowStart := strings.Index(html, "<span>"+label+"</span>")
@@ -456,7 +459,10 @@ func markAfter(t *testing.T, html, label string) string {
 	if markStart < 0 {
 		t.Fatalf("could not locate mark cell for %q", label)
 	}
-	return strings.TrimSpace(after[markStart+len(`work-order-print-mark">`):])[:1]
+	if strings.HasPrefix(strings.TrimSpace(after[markStart+len(`work-order-print-mark">`):]), printCrossPrefix) {
+		return "X"
+	}
+	return ""
 }
 
 // TestPrintRowsIncludeCustomEnumValues proves that a document type, delivery

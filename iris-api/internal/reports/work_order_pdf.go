@@ -915,17 +915,29 @@ const htmlTemplateStr = `<!DOCTYPE html>
       overflow-wrap: anywhere;
     }
 
+    /* The box is about 1.5 times the row's font. Its tick is drawn, not typed:
+       a letter sits where the font's rounded metrics put it, which in a long
+       list shrunk to fit is against the top of the box. */
     .work-order-print-checkbox {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 1.08em;
-      height: 1.08em;
+      width: 1.3em;
+      height: 1.3em;
       margin: 0 auto;
       border: 1px solid #000;
-      font-size: 1.4em;
-      font-weight: 900;
-      line-height: 1;
+      font-size: 1.16em;
+    }
+
+    .work-order-print-cross {
+      display: block;
+      flex: 0 0 auto;
+      width: 0.8em;
+      height: 0.8em;
+      overflow: visible;
+      fill: none;
+      stroke: #000;
+      stroke-width: 1.7;
     }
 
     .work-order-print-billing-box {
@@ -952,12 +964,13 @@ const htmlTemplateStr = `<!DOCTYPE html>
     }
 
     .work-order-print-mark {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       min-height: 5.5mm;
       margin: 0.5mm 0;
       border: 1px solid #000;
-      padding-left: 2mm;
       font-size: 20px;
-      line-height: 1.05;
     }
 
     .work-order-print-notes-row {
@@ -1485,7 +1498,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
           {{range .BillingRows}}
             <div class="work-order-print-billing-row">
               <span>{{.Label}}</span>
-              <span class="work-order-print-mark">{{if .Checked}}X{{end}}</span>
+              <span class="work-order-print-mark">{{if .Checked}}{{template "cross"}}{{end}}</span>
             </div>
           {{end}}
         </div>
@@ -1522,7 +1535,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
         {{range .DeliveryRows}}
           <div class="work-order-print-check-row">
             <span>{{.Label}}</span>
-            <span class="work-order-print-checkbox">{{if .Checked}}X{{end}}</span>
+            <span class="work-order-print-checkbox">{{if .Checked}}{{template "cross"}}{{end}}</span>
           </div>
         {{end}}
         </div>
@@ -1617,10 +1630,18 @@ const htmlTemplateStr = `<!DOCTYPE html>
       function tooTall(block) {
         return block.scrollHeight > block.clientHeight;
       }
-      // The container whose children are the content's lines or rows.
+      // Whether an element holds text of its own, beside its child elements.
+      function hasOwnText(el) {
+        for (var node = el.firstChild; node; node = node.nextSibling) {
+          if (node.nodeType === 3 && node.nodeValue.replace(/\s+/g, '') !== '') return true;
+        }
+        return false;
+      }
+      // The container whose children are the content's lines or rows: the
+      // first one, going down, that is more than a wrapper around one element.
       function linesOf(content) {
         var el = content;
-        while (el.children.length === 1) el = el.firstElementChild;
+        while (el.children.length === 1 && !hasOwnText(el)) el = el.firstElementChild;
         return el;
       }
       function lastTextNode(root) {
@@ -1644,10 +1665,18 @@ const htmlTemplateStr = `<!DOCTYPE html>
       // lines or rows first, then the last one word by word.
       function trimToFit(block, content) {
         var lines = linesOf(content);
-        while (tooTall(block) && lines.children.length > 1) {
+        // Children are only lines when no text runs between them. In a
+        // sentence they are its bold words, and dropping those would leave
+        // the sentence standing without them.
+        while (!hasOwnText(lines) && tooTall(block) && lines.children.length > 1) {
           lines.removeChild(lines.lastElementChild);
         }
-        for (var guard = 0; guard < 200 && tooTall(block); guard++) {
+        // Every round either takes one text node out or ends with a fit, so
+        // the number of text nodes bounds the loop.
+        var rounds = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, null);
+        var guard = 2;
+        while (rounds.nextNode()) guard++;
+        for (; guard > 0 && tooTall(block); guard--) {
           var node = lastTextNode(content);
           if (!node) return;
           var text = node.nodeValue;
@@ -1773,6 +1802,8 @@ const htmlTemplateStr = `<!DOCTYPE html>
   </script>
 </body>
 </html>
+{{define "cross"}}<svg class="work-order-print-cross" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.6 1.6 8.4 8.4M8.4 1.6 1.6 8.4"/></svg>{{end}}
+
 {{define "finishing"}}
 <div class="work-order-print-finishing{{if not .ShowDelivery}} work-order-print-finishing-solo{{end}}">
   <div class="work-order-print-label">DORADA</div>
@@ -1844,7 +1875,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
   {{range .BillingRows}}
     <div class="work-order-print-billing-row">
       <span>{{.Label}}</span>
-      <span class="work-order-print-mark">{{if .Checked}}X{{end}}</span>
+      <span class="work-order-print-mark">{{if .Checked}}{{template "cross"}}{{end}}</span>
     </div>
   {{end}}
 </div>
@@ -1867,7 +1898,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
   {{range .DeliveryRows}}
     <div class="work-order-print-check-row">
       <span>{{.Label}}</span>
-      <span class="work-order-print-checkbox">{{if .Checked}}X{{end}}</span>
+      <span class="work-order-print-checkbox">{{if .Checked}}{{template "cross"}}{{end}}</span>
     </div>
   {{end}}
 </div>

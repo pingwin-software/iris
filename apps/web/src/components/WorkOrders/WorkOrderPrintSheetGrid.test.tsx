@@ -299,13 +299,181 @@ describe("WorkOrderPrintSheet with a stored layout", () => {
     expect(view.container.querySelector(".work-order-print-continuation")).toBeNull();
   });
 
-  it("never continues Stavke or a single value from the web sheet", () => {
-    overflowBlocks("items", "issueDate", "signature");
+  it("draws the tick of a checked box instead of typing a letter", () => {
+    const ticked = {
+      ...order,
+      billingDocumentType: "invoice" as const,
+      shipping: { ...order.shipping, deliveryMethod: "pickup" as const, drivesOut: true },
+    };
+    const { container } = render(
+      <WorkOrderPrintSheet order={ticked} layout={defaultPrintLayout()} />,
+    );
+    const boxes = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        ".work-order-print-checkbox, .work-order-print-mark",
+      ),
+    );
+    expect(boxes.length).toBeGreaterThan(3);
+    // VOZI SE, LIČNO and FAKTURA; the same markup as the PDF's "cross".
+    const drawn = boxes.filter((box) => box.querySelector("svg.work-order-print-cross"));
+    expect(drawn).toHaveLength(3);
+    expect(drawn[0].querySelector("svg")).toHaveAttribute("viewBox", "0 0 10 10");
+    expect(drawn[0].querySelector("path")).toHaveAttribute(
+      "d",
+      "M1.6 1.6 8.4 8.4M8.4 1.6 1.6 8.4",
+    );
+    boxes.forEach((box) => expect(box.textContent).toBe(""));
+  });
+
+  it("never continues a single value", () => {
+    overflowBlocks("issueDate", "signature");
     const { container } = render(
       <WorkOrderPrintSheet order={order} layout={defaultPrintLayout()} />,
     );
     expect(marked(container)).toEqual([]);
     expect(container.querySelector(".work-order-print-continuation")).toBeNull();
+  });
+
+  describe("Stavke that do not fit", () => {
+    const manyItems = makeWorkOrder({
+      clientName: "Grafika Test",
+      invoiceDraft: {
+        ...makeWorkOrder().invoiceDraft,
+        lineItems: Array.from({ length: 7 }, (_, index) => ({
+          id: `line-${index + 1}`,
+          kind: "goods" as const,
+          description: `Stavka **${index + 1}**`,
+          quantity: 10,
+          unit: "kom",
+          unitPrice: 5,
+        })),
+      },
+    });
+    // A Stavke panel that holds `fits` rows: each visible row adds to its
+    // height, and so does the note that says how many rows moved.
+    // The blocks named in `cut` never fit.
+    const roomFor = (fits: number, ...cut: string[]): void => {
+      vi.spyOn(window, "getComputedStyle").mockReturnValue({
+        fontSize: "20px",
+      } as CSSStyleDeclaration);
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
+      vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const rows = this.querySelectorAll("tbody > tr:not([hidden])").length;
+        const isItems =
+          this.dataset.block === "items" || this.classList.contains("work-order-print-job-items");
+        if (cut.includes(this.dataset.block ?? "")) return 500;
+        return isItems && rows > fits ? 500 : 100;
+      });
+    };
+    const firstPageRows = (container: HTMLElement): string[] =>
+      Array.from(
+        container.querySelectorAll<HTMLElement>(
+          ".work-order-print-sheet tbody > tr:not([hidden]) .work-order-print-item-number",
+        ),
+      ).map((cell) => cell.textContent ?? "");
+    const note = (container: HTMLElement): HTMLElement =>
+      container.querySelector<HTMLElement>(".work-order-print-items-continued")!;
+
+    it("moves the rows that do not fit to the continuation page", () => {
+      roomFor(3);
+      const { container } = render(
+        <WorkOrderPrintSheet order={manyItems} layout={defaultPrintLayout()} />,
+      );
+      expect(firstPageRows(container)).toEqual(["1.", "2.", "3."]);
+      expect(note(container)).not.toHaveAttribute("hidden");
+      expect(note(container)).toHaveTextContent("NASTAVAK NA SLEDEĆOJ STRANI: JOŠ 4 STAVKE →");
+      const continuation = container.querySelector<HTMLElement>(
+        ".work-order-print-continuation",
+      )!;
+      // Stavke alone: the page is named after them and needs no heading.
+      expect(
+        continuation.querySelector(".work-order-print-continuation-title"),
+      ).toHaveTextContent(`RADNI NALOG ${manyItems.orderNumber}STAVKE (NASTAVAK)`);
+      expect(continuation.querySelector(".work-order-print-continuation-heading")).toBeNull();
+      expect(
+        Array.from(continuation.querySelectorAll(".work-order-print-item-number")).map(
+          (cell) => cell.textContent,
+        ),
+      ).toEqual(["4.", "5.", "6.", "7."]);
+      expect(continuation.querySelector("tbody strong")).toHaveTextContent("4");
+      expect(continuation.querySelectorAll("thead th").length).toBeGreaterThan(1);
+    });
+
+    it("takes its place among the other blocks, in the order of the sheet", () => {
+      roomFor(3, "note", "description");
+      const { container } = render(
+        <WorkOrderPrintSheet
+          order={{ ...manyItems, note: "Zvati pre isporuke" }}
+          layout={defaultPrintLayout()}
+        />,
+      );
+      const sections = Array.from(
+        container.querySelectorAll<HTMLElement>(".work-order-print-continuation-section"),
+      );
+      expect(sections.map((section) => section.dataset.block)).toEqual([
+        "description",
+        "items",
+        "note",
+      ]);
+      expect(
+        sections[1].querySelector(".work-order-print-continuation-heading"),
+      ).toHaveTextContent("STAVKE");
+      expect(
+        container.querySelector(".work-order-print-continuation-title"),
+      ).toHaveTextContent(`RADNI NALOG ${manyItems.orderNumber}NASTAVAK`);
+    });
+
+    it("shows the rows again when they fit", () => {
+      roomFor(3);
+      const view = render(
+        <WorkOrderPrintSheet order={manyItems} layout={defaultPrintLayout()} />,
+      );
+      expect(firstPageRows(view.container)).toHaveLength(3);
+      vi.restoreAllMocks();
+      view.rerender(<WorkOrderPrintSheet order={manyItems} layout={defaultPrintLayout()} />);
+      expect(firstPageRows(view.container)).toHaveLength(7);
+      expect(note(view.container)).toHaveAttribute("hidden");
+      expect(view.container.querySelector(".work-order-print-continuation")).toBeNull();
+    });
+
+    it("hides the rows in the editor's preview too, which stays one page", () => {
+      roomFor(2);
+      const { container } = render(
+        <WorkOrderPrintSheet order={manyItems} layout={defaultPrintLayout()} screen />,
+      );
+      expect(firstPageRows(container)).toEqual(["1.", "2."]);
+      expect(note(container)).toHaveTextContent("JOŠ 5 STAVKI →");
+      expect(container.querySelector(".work-order-print-continuation")).toBeNull();
+    });
+
+    it("keeps one row on the first page however small the panel", () => {
+      roomFor(0);
+      const { container } = render(
+        <WorkOrderPrintSheet order={manyItems} layout={defaultPrintLayout()} />,
+      );
+      expect(firstPageRows(container)).toEqual(["1."]);
+      expect(note(container)).toHaveTextContent("JOŠ 6 STAVKI →");
+    });
+
+    it("does the same on the built-in sheet", () => {
+      roomFor(5);
+      const { container } = render(<WorkOrderPrintSheet order={manyItems} />);
+      expect(container.querySelector(".work-order-print-grid")).toBeNull();
+      expect(firstPageRows(container)).toEqual(["1.", "2.", "3.", "4.", "5."]);
+      expect(note(container)).toHaveTextContent("JOŠ 2 STAVKE →");
+      expect(
+        container.querySelector(".work-order-print-continuation-title"),
+      ).toHaveTextContent("STAVKE (NASTAVAK)");
+      expect(
+        Array.from(
+          container.querySelectorAll(
+            ".work-order-print-continuation .work-order-print-item-number",
+          ),
+        ).map((cell) => cell.textContent),
+      ).toEqual(["6.", "7."]);
+    });
   });
 
   it("shows itself on screen only when asked", () => {

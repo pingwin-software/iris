@@ -174,6 +174,28 @@ describe('PrintLayoutPage', () => {
     expect(screen.getByText(text.warnings.none)).toBeInTheDocument()
   })
 
+  it('keeps the keyboard on a block that was switched off: its way back gets the focus', async () => {
+    await open()
+    handle('signature').focus()
+    fireEvent.keyDown(handle('signature'), { key: 'Delete' })
+    await waitFor(() => expect(button(addLabel('signature'))).toHaveFocus())
+    // Somebody working elsewhere on the page is left alone.
+    button(text.actions.undo).focus()
+    fireEvent.click(button(text.actions.undo))
+    fireEvent.click(button(text.actions.redo))
+    expect(button(addLabel('signature'))).not.toHaveFocus()
+  })
+
+  it('takes the reader of a warning to the block it is about', async () => {
+    vi.spyOn(api, 'getWorkOrders').mockResolvedValue({ items: [], total: 0 })
+    await open()
+    await waitFor(() => expect(screen.getByText(text.warnings.none)).toBeInTheDocument())
+    fireEvent.click(button(removeLabel('finishing')))
+    // The block is off the sheet: its warning leads to the button that brings it back.
+    fireEvent.click(button(text.warnings.hidden.replace('{{name}}', names.finishing)))
+    expect(button(addLabel('finishing'))).toHaveFocus()
+  })
+
   it('saves the draft, updates the organization and stops being dirty', async () => {
     const update = vi.spyOn(api, 'updateSettings')
     await open()

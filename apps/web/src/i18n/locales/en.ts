@@ -2934,6 +2934,10 @@ export const en: typeof sr = {
       signatory: 'ISSUED BY / EXECUTED BY',
       continuation: {
         title: 'CONTINUED',
+        itemsTitle: 'ITEMS (CONTINUED)',
+        itemsMore_one: 'CONTINUED ON THE NEXT PAGE: {{count}} MORE ITEM →',
+        itemsMore_few: 'CONTINUED ON THE NEXT PAGE: {{count}} MORE ITEMS →',
+        itemsMore_other: 'CONTINUED ON THE NEXT PAGE: {{count}} MORE ITEMS →',
         more: 'CONTINUED ON THE NEXT PAGE →',
         billing: 'DOCUMENT TYPE',
         delivery: 'DELIVERY',
