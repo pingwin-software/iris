@@ -1,3 +1,4 @@
+import { stripRichText } from "@/lib/rich-text";
 import {
   addVat,
   billingDocumentIncludesVat,
@@ -153,7 +154,7 @@ export function collectSpecialLinesToCatalog(params: {
   return params.lines.filter(
     (line) =>
       !line.catalogItemId &&
-      (line.description ?? "").trim() !== "" &&
+      stripRichText(line.description).trim() !== "" &&
       (Number(line.unitPrice) || 0) > 0 &&
       priceWasSet(line, params.billingDocumentType, params.baseline, rate),
   );
@@ -236,7 +237,8 @@ export async function syncCatalogFromOrder(params: {
   for (const line of collectSpecialLinesToCatalog({ lines, billingDocumentType, baseline })) {
     try {
       const kind = catalogKindFor(line.kind);
-      const name = (line.description ?? "").trim();
+      // The catalog keeps the plain name; bold belongs to this order only.
+      const name = stripRichText(line.description).trim();
       const existing = await findCatalogItemByName(name, kind);
       const rate = vatRateForTaxGroup(existing?.taxGroup ?? DEFAULT_VAT_TYPE);
       const salePrice = netCatalogPrice(line.unitPrice, line.kind, billingDocumentType, rate);

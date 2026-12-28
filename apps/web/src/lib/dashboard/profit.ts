@@ -1,3 +1,4 @@
+import { stripRichText } from '@/lib/rich-text'
 import type {
   InvoiceLineItem,
   WorkOrder,
@@ -182,7 +183,7 @@ export function profitByItem(orders: WorkOrder[]): ItemProfitBreakdown {
   const rows = new Map<string, ItemProfit>()
   for (const order of orders) {
     for (const line of order.invoiceDraft.lineItems) {
-      const name = line.description.trim() || '—'
+      const name = stripRichText(line.description).trim() || '—'
       const baseKey = line.catalogItemId ?? `desc:${name.toLowerCase()}`
       const groupKey = `${line.kind}:${baseKey}`
       const row =
@@ -231,7 +232,7 @@ export function companyOrders(orders: WorkOrder[]): CompanyOrder[] {
         id: order.id,
         orderNumber: order.orderNumber,
         issueDate: order.issueDate,
-        jobDescription: order.jobDescription,
+        jobDescription: stripRichText(order.jobDescription),
         status: order.status,
         revenue,
         profit,

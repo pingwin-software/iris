@@ -3,6 +3,7 @@
 // haystack (so hidden fields are excluded from free-text search). The visible
 // set is persisted per-device.
 
+import { stripRichText } from "@/lib/rich-text";
 import i18n from "@/i18n";
 import type { SortField } from "@/hooks/useWorkOrders";
 import type { WorkOrder } from "@/types/work-order";
@@ -76,7 +77,7 @@ export function getColumnSearchValues(
     case "clientName":
       return [order.clientName];
     case "jobDescription":
-      return [order.jobDescription];
+      return [stripRichText(order.jobDescription)];
     case "assigned":
       return [order.assignment.assignedTo ?? ""];
     case "priority":

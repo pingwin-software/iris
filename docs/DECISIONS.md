@@ -366,4 +366,22 @@ This document records the project-level architectural decisions (ADRs) that shap
 
 ---
 
-*Last verified against the checked-in repository state on 2026-10-19.*
+## D-031: Organizations arrange the printed work order on a grid
+- **Status**: `accepted` (delivered in three steps: (1) the stored layout and both renderers drawing from it, done; (2) the editor in Settings, "Izgled naloga", replacing the "PDF sections" card, done: web only, a pure layout engine that relocates or trims the blocks in the way since the default layout fills the sheet, plan `docs/superpowers/plans/2026-12-28-print-layout-editor.md`; (3) continuation-page overflow for text and row blocks, done: plan `docs/superpowers/plans/2026-12-28-print-layout-continuation.md`). Design: `docs/superpowers/specs/2026-12-28-print-layout-editor-design.md`.
+- **Context**: The printed work order had one fixed arrangement with five section toggles. Every shop prints on its own paper habits ("move Dorada under the parcels", "we never use the signature"), and each such wish was a code change in two renderers (the Go PDF template and the web print sheet).
+- **Decision**:
+  - **A snap grid, not a free canvas.** The sheet body under the fixed title strip is 12 columns x 24 rows. A layout is `{ version: 1, blocks: [{ id, x, y, w, h }] }`: blocks cannot overlap or leave the sheet and each has a minimum size, so an invalid or unreadable sheet cannot be saved. Free millimetre placement was rejected: it makes overlaps and gaps easy and is not "idiot proof".
+  - **Fixed set of blocks**: `client`, `issueDate`, `completionDate`, `description`, `items`, `billing`, `finishing`, `parcels`, `delivery`, `note`, `shippingAddress`, `signature`. `client`, `issueDate`, `description`, `items` and `note` are required; a block that is not listed is switched off. No custom blocks, renamed titles or several layouts per organization.
+  - **Storage**: `OrganizationSettings.printLayout` (nullable), `app_settings` key `print_layout`, no migration. `null` means the organization never saved one and the built-in template prints untouched. In `PUT /settings` an absent key keeps the layout and `null` clears it. A stored value that no longer validates reads as `null`.
+  - **Section flags follow the layout.** Saving a layout sets `pdfSections.delivery|billing|shippingAddress|signatures` from the presence of the blocks `delivery|billing|shippingAddress|signature` (`completion` has no block and is kept); clearing keeps the flags.
+  - **Twins pinned by shared cases.** The rules exist in Go (`internal/printlayout`) and TypeScript (`lib/print-layout.ts`); both test suites read `iris-api/testdata/print_layout_cases.json` (default layout, valid and invalid layouts with their Serbian messages).
+  - **One markup contract, one CSS section.** Both renderers emit `.work-order-print-grid > .work-order-print-block[data-block]` with the same inline `grid-column` / `grid-row` and mark the element whose font shrinks with `data-print-fit`. The grid CSS is one section between `/* print-grid:start */` and `/* print-grid:end */`, kept identical in `work_order_pdf.go` and `main.css` (`lib/print-grid-css.test.ts`). Sizes inside a block are in em of the marked element, so one font size compresses the whole block.
+  - **Overflow**: content shrinks to the 9 px floor. A block that is still too tall keeps what fits (whole lines or rows, then whole words), ends with "NASTAVAK NA SLEDEĆOJ STRANI →", and is printed in full on the continuation page under its heading, in sheet order. Stavke move their surplus rows there instead (not repeated); dates and the signature only shrink. Row blocks (delivery, billing, parcels) are repeated whole rather than split, a deliberate departure from the design: half a checklist on each page reads worse than one list. The PDF template does this in its script; the web sheet marks the block with an overlay and renders the same page from state when the browser prints it, moving surplus Stavke rows there as well (on the built-in sheet too). Ticks in the boxes are a drawn cross in both renderers, never a typed letter, so they sit in the middle at every size.
+- **Consequences**:
+  - A new block type is a change in five places: both twins, the cases file, both renderers' block markup and the shared CSS section.
+  - Validation errors answer 422 like the other settings checks.
+  - The web sheet on the order page is hidden until the browser prints, so it fits its text when the print styles apply (`matchMedia('print')`), not at render.
+
+---
+
+*Last verified against the checked-in repository state on 2026-12-28.*

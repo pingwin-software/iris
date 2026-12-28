@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/LosBobes/iris/iris-api/internal/domain"
+	"github.com/LosBobes/iris/iris-api/internal/richtext"
 )
 
 const invalidWorkOrderMessage = "Prosleđeni podaci nisu ispravni."
@@ -55,6 +56,7 @@ type FixtureStore struct {
 	fixtureUsers        []domain.FixtureUser
 	firmName            string
 	pdfSections         *domain.PDFSections
+	printLayout         *domain.PrintLayout
 	billingDefaults     *domain.BillingDefaults
 	priorityDefaults    *domain.PriorityDefaults
 	printItemColumns    *[]domain.PrintItemColumn
@@ -1374,7 +1376,7 @@ func normalizeInvoiceDraft(
 			{
 				ID:          "line-1",
 				Kind:        domain.InvoiceLineItemKindService,
-				Description: jobDescription,
+				Description: richtext.Strip(jobDescription),
 				Quantity:    1,
 				Unit:        domain.InvoiceUnitKom,
 				UnitPrice:   *price,
@@ -2019,7 +2021,8 @@ func appendWorkOrderChangeEvents(current, updated *domain.WorkOrder) {
 
 	add("Naziv klijenta", current.ClientName, updated.ClientName)
 	add("Kontakt osoba", diffOptionalString(current.ContactPerson), diffOptionalString(updated.ContactPerson))
-	add("Opis posla", current.JobDescription, updated.JobDescription)
+	// The timeline shows text, not formatting: bold markers are left out.
+	add("Opis posla", richtext.Strip(current.JobDescription), richtext.Strip(updated.JobDescription))
 	add("Tip dokumenta", billingDocumentTypeLabel(current.BillingDocumentType), billingDocumentTypeLabel(updated.BillingDocumentType))
 	add("Broj dokumenta", diffOptionalString(current.BillingDocumentNumber), diffOptionalString(updated.BillingDocumentNumber))
 	add("Operater", diffOptionalString(current.Assignment.AssignedTo), diffOptionalString(updated.Assignment.AssignedTo))

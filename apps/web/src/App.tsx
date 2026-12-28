@@ -38,6 +38,7 @@ import {
   type SellerIdentity,
   type PDFSections,
   type PrintItemColumn,
+  type PrintLayout,
   type PriorityDefaults,
 } from "@/types/settings";
 import i18n from "@/i18n";
@@ -68,6 +69,7 @@ const PlanningResourcesPage = lazy(() => import("@/pages/PlanningResourcesPage")
 const MyQueuePage = lazy(() => import("@/pages/MyQueuePage"));
 const PlanningPrintPage = lazy(() => import("@/pages/PlanningPrintPage"));
 const AttendancePage = lazy(() => import("@/pages/AttendancePage"));
+const PrintLayoutPage = lazy(() => import("@/pages/PrintLayoutPage"));
 const PublicWorkOrderPage = lazy(() => import("@/pages/PublicWorkOrderPage"));
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const RegulationsPage = lazy(() => import("@/pages/RegulationsPage"));
@@ -186,6 +188,7 @@ function AppContent(): React.JSX.Element {
   const [priorityDefaults, setPriorityDefaults] = useState<PriorityDefaults>(
     DEFAULT_PRIORITY_DEFAULTS,
   );
+  const [printLayout, setPrintLayout] = useState<PrintLayout | null>(null);
   const [printItemColumns, setPrintItemColumns] = useState<PrintItemColumn[]>(
     DEFAULT_PRINT_ITEM_COLUMNS,
   );
@@ -214,6 +217,7 @@ function AppContent(): React.JSX.Element {
       setPriorityDefaults(
         settings?.priorityDefaults ?? DEFAULT_PRIORITY_DEFAULTS,
       );
+      setPrintLayout(settings?.printLayout ?? null);
       setPrintItemColumns(
         normalizePrintItemColumns(settings?.printItemColumns),
       );
@@ -406,6 +410,8 @@ function AppContent(): React.JSX.Element {
       setPriorityDefaults,
       printItemColumns,
       setPrintItemColumns,
+      printLayout,
+      setPrintLayout,
       showShippingOptions,
       setShowShippingOptions,
       sellerIdentity,
@@ -418,6 +424,7 @@ function AppContent(): React.JSX.Element {
       billingDefaults,
       priorityDefaults,
       printItemColumns,
+      printLayout,
       showShippingOptions,
       sellerIdentity,
       modules,
@@ -495,6 +502,7 @@ function AppContent(): React.JSX.Element {
                                 <Route path="/cost-review" element={<CostReviewPage />} />
                                 <Route path="/cost-review/bulk" element={<CostReviewBulkPage />} />
                                 <Route path="/users" element={<UsersPage />} />
+                                <Route path="/settings/print-layout" element={<PrintLayoutPage />} />
                                 <Route path="/settings/processes/new" element={<ModuleGate module="processes"><ProcessTemplatePage /></ModuleGate>} />
                                 <Route path="/settings/processes/:id" element={<ModuleGate module="processes"><ProcessTemplatePage /></ModuleGate>} />
                               </>

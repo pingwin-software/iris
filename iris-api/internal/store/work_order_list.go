@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/LosBobes/iris/iris-api/internal/domain"
+	"github.com/LosBobes/iris/iris-api/internal/richtext"
 )
 
 // Work-order list queues. They mirror the dashboard tiles, which leave
@@ -102,7 +103,7 @@ func listColumnsFor(workOrder domain.WorkOrder) (workOrderListColumns, error) {
 		SummaryPayload:  string(summary),
 
 		ClientNameSort:     FoldSearchText(workOrder.ClientName),
-		JobDescriptionSort: FoldSearchText(workOrder.JobDescription),
+		JobDescriptionSort: FoldSearchText(richtext.Strip(workOrder.JobDescription)),
 	}
 	if workOrder.BillingDocumentType != nil && *workOrder.BillingDocumentType != "" {
 		columns.BillingDocumentType = string(*workOrder.BillingDocumentType)
@@ -122,7 +123,8 @@ func workOrderSearchText(workOrder domain.WorkOrder) string {
 	parts := []string{
 		workOrder.OrderNumber,
 		workOrder.ClientName,
-		workOrder.JobDescription,
+		// Without the bold markers, so a search matches across a bold span.
+		richtext.Strip(workOrder.JobDescription),
 	}
 	if workOrder.Assignment.AssignedTo != nil {
 		parts = append(parts, *workOrder.Assignment.AssignedTo)
@@ -447,7 +449,7 @@ func workOrderSortValue(workOrder domain.WorkOrder, field string) (string, bool)
 	case "clientName":
 		return FoldSearchText(workOrder.ClientName), false
 	case "jobDescription":
-		return FoldSearchText(workOrder.JobDescription), false
+		return FoldSearchText(richtext.Strip(workOrder.JobDescription)), false
 	case "status":
 		return string(workOrder.Status), false
 	case "assignedTo":

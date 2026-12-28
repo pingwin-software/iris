@@ -1,3 +1,5 @@
+import { balanceRichTextLines, stripRichText } from "@/lib/rich-text";
+import { RichText } from "@/components/ui/rich-text";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -26,14 +28,14 @@ export function WorkOrderDescription({
 }): React.JSX.Element | null {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const entries = splitDescriptionEntries(description);
+  const entries = balanceRichTextLines(splitDescriptionEntries(description));
   if (entries.length === 0) return null;
 
   const toggleClass =
     "iris-focusable mt-1.5 bg-transparent p-0 text-[12px] text-[color:var(--iris-ink-mute)] underline underline-offset-2 hover:text-foreground";
 
   if (entries.length === 1) {
-    const isLong = description.trim().length > LONG_DESCRIPTION_CHARS;
+    const isLong = stripRichText(description).trim().length > LONG_DESCRIPTION_CHARS;
     return (
       <div>
         <p
@@ -42,7 +44,7 @@ export function WorkOrderDescription({
             isLong && !expanded && "line-clamp-2",
           )}
         >
-          {description.trim()}
+          <RichText text={description.trim()} />
         </p>
         {isLong && (
           <button
@@ -69,19 +71,21 @@ export function WorkOrderDescription({
     <div>
       <ul className="columns-1 gap-x-8 text-[13px] text-[color:var(--iris-ink-soft)] sm:columns-2 xl:columns-3">
         {visible.map((entry, index) =>
-          isDescriptionHeading(entry) ? (
+          isDescriptionHeading(stripRichText(entry)) ? (
             <li
               key={index}
               className="pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)] [column-span:all] first:pt-0"
             >
-              {entry.replace(/:\s*$/, "")}
+              {stripRichText(entry).replace(/:\s*$/, "")}
             </li>
           ) : (
             <li
               key={index}
               className="flex break-inside-avoid gap-2 py-0.5 before:shrink-0 before:text-[color:var(--iris-ink-faint)] before:content-['•']"
             >
-              <span className="min-w-0">{entry}</span>
+              <span className="min-w-0">
+                <RichText text={entry} />
+              </span>
             </li>
           ),
         )}

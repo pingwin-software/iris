@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html/template"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -111,20 +112,24 @@ func TestPrintHelpers(t *testing.T) {
 
 	// The grand total is no longer part of the job lines; it renders separately
 	// as "UKUPNA CENA" pinned to the bottom of the job panel.
-	expectedDetailsLines := []string{
+	// The finishing note is not a description line: it has its own DORADA box.
+	expectedDetailsLines := []template.HTML{
 		"VK",
 		"350G",
-		"9X5",
+		"9x5",
 		"200KOM",
-		"SAMO SE SEČE",
+	}
+	if got := buildPrintFinishingLines(orderWithDetails); !reflect.DeepEqual(got, []template.HTML{"Samo se seče"}) {
+		t.Errorf("expected the finishing note in the DORADA box, got %v", got)
 	}
 	detailsLines := buildPrintDescriptionLines(orderWithDetails)
 	if !reflect.DeepEqual(detailsLines, expectedDetailsLines) {
 		t.Errorf("expected description lines %v, got %v", expectedDetailsLines, detailsLines)
 	}
 
-	expectedFallbackLines := []string{
-		"VIZIT KARTE",
+	// Free text prints as typed; only the client block is forced to capitals.
+	expectedFallbackLines := []template.HTML{
+		"Vizit karte",
 	}
 	fallbackLines := buildPrintDescriptionLines(baseOrder)
 	if !reflect.DeepEqual(fallbackLines, expectedFallbackLines) {
@@ -150,9 +155,9 @@ func TestPrintHelpers(t *testing.T) {
 		{Description: "Ceradno platno", Quantity: 1.5, Unit: "m2", UnitPrice: 1400},
 	}
 	expectedItemRows := []PrintItemRow{
-		{Name: "PLAKATI A2", UnitPrice: "150", Quantity: "100 KOM", Total: "15.000"},
-		{Name: "KAŠIRANJE", UnitPrice: "", Quantity: "100 KOM", Total: ""},
-		{Name: "CERADNO PLATNO", UnitPrice: "1.400", Quantity: "1,5 M2", Total: "2.100"},
+		{Name: "Plakati A2", UnitPrice: "150", Quantity: "100 KOM", Total: "15.000"},
+		{Name: "Kaširanje", UnitPrice: "", Quantity: "100 KOM", Total: ""},
+		{Name: "Ceradno platno", UnitPrice: "1.400", Quantity: "1,5 M2", Total: "2.100"},
 	}
 	itemRows := buildPrintItemRows(orderWithItems)
 	if !reflect.DeepEqual(itemRows, expectedItemRows) {
@@ -207,8 +212,8 @@ func TestRenderWorkOrderHTMLBillingDefault(t *testing.T) {
 		t.Fatalf("could not locate FAKTURA mark cell")
 	}
 	mark := after[markStart+len(`work-order-print-mark">`):]
-	if !strings.HasPrefix(strings.TrimSpace(mark), "X") {
-		t.Errorf("expected FAKTURA to be ticked (X) for the shop default, got %q", mark[:1])
+	if !strings.HasPrefix(strings.TrimSpace(mark), printCrossPrefix) {
+		t.Errorf("expected FAKTURA to be ticked for the shop default, got %q", mark[:20])
 	}
 }
 
@@ -438,8 +443,11 @@ func TestRenderWorkOrderHTMLBillingRows(t *testing.T) {
 	}
 }
 
-// markAfter returns the first character of the mark cell that follows the given
-// billing/payment row label.
+// How a ticked box starts: the drawn mark of the "cross" template.
+const printCrossPrefix = `<svg class="work-order-print-cross"`
+
+// markAfter returns "X" when the mark cell that follows the given
+// billing/payment row label is ticked, and "" when it is empty.
 func markAfter(t *testing.T, html, label string) string {
 	t.Helper()
 	rowStart := strings.Index(html, "<span>"+label+"</span>")
@@ -451,7 +459,10 @@ func markAfter(t *testing.T, html, label string) string {
 	if markStart < 0 {
 		t.Fatalf("could not locate mark cell for %q", label)
 	}
-	return strings.TrimSpace(after[markStart+len(`work-order-print-mark">`):])[:1]
+	if strings.HasPrefix(strings.TrimSpace(after[markStart+len(`work-order-print-mark">`):]), printCrossPrefix) {
+		return "X"
+	}
+	return ""
 }
 
 // TestPrintRowsIncludeCustomEnumValues proves that a document type, delivery
@@ -704,11 +715,30 @@ func TestRenderWorkOrderPDFLongItemListContinues(t *testing.T) {
 		t.Errorf("short order: expected 1 page, got %d", got)
 	}
 
-	long, err := RenderWorkOrderPDF(ctx, orderWithItems(25), PrintContext{}, settings)
+	long, err := RenderWorkOrderPDF(ctx, orderWithItems(60), PrintContext{}, settings)
 	if err != nil {
 		t.Fatalf("render long order: %v", err)
 	}
 	if got := pdfPageCount(long); got < 2 {
 		t.Errorf("long order: expected a continuation page, got %d page(s)", got)
+	}
+}
+
+// The delivery checklist sits in a wrapper whose font size the fit script
+// shrinks, with row heights and check boxes sized in em, so a long list
+// compresses as a whole instead of squeezing multi-line labels out of their
+// rows.
+func TestRenderWorkOrderHTMLDeliveryChecklistShrinksToFit(t *testing.T) {
+	html, err := RenderWorkOrderHTML(domain.WorkOrder{ClientName: "Test"}, PrintContext{}, printSettings(domain.DefaultPDFSections(), "", domain.DefaultBillingDefaults()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<div class="work-order-print-check-rows">`,
+		`fit('.work-order-print-delivery-box', '.work-order-print-check-rows');`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("rendered sheet lacks %s", want)
+		}
 	}
 }

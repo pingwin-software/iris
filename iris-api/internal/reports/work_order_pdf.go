@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LosBobes/iris/iris-api/internal/domain"
+	"github.com/LosBobes/iris/iris-api/internal/richtext"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 )
@@ -101,10 +102,12 @@ type WorkOrderPrintData struct {
 	// ClientPib and ClientMb are the client's firm identifiers (PIB and matični
 	// broj), printed under the address in the KLIJENT box. Empty when the order
 	// has no registry client or the client has not filled them in.
-	ClientPib        string
-	ClientMb         string
-	IssueDate        string
-	DescriptionLines []string
+	ClientPib string
+	ClientMb  string
+	IssueDate string
+	// DescriptionLines, FinishingLines, NoteLines and ShippingAddress print as
+	// typed (no forced capitals), with the operator's **bold** spans rendered.
+	DescriptionLines []template.HTML
 	// DescriptionColumns is how many columns the opis posla is set in (1 for a
 	// short description, more for a long product list).
 	DescriptionColumns int
@@ -117,12 +120,18 @@ type WorkOrderPrintData struct {
 	DeliveryRows    []PrintCheckRow
 	PlannedDate     string
 	BillingRows     []PrintCheckRow
-	NoteLines       []string
-	ShippingAddress string
-	Parcels         *PrintParcels
-	Completed       bool
-	CompletionDate  string
-	ExecutedBy      string
+	NoteLines       []template.HTML
+	ShippingAddress template.HTML
+	// FinishingLines is the "DORADA" box: what the finishing crew has to do.
+	FinishingLines []template.HTML
+	Parcels        *PrintParcels
+	Completed      bool
+	CompletionDate string
+	ExecutedBy     string
+
+	// Grid is the organization's own layout (D-031), one entry per block in
+	// reading order. Empty means the built-in sheet, driven by the Show* flags.
+	Grid []PrintGridBlock
 
 	// Section visibility, driven by the shop's PDF configuration.
 	ShowDelivery        bool
@@ -132,12 +141,73 @@ type WorkOrderPrintData struct {
 	ShowSignatures      bool
 }
 
+// PrintGridBlock is one block of the layout, ready for CSS grid placement:
+// Column and Row are 1-based grid lines, W and H the spans.
+type PrintGridBlock struct {
+	ID          string
+	Column, Row int
+	W, H        int
+	// Title heads the block's section of the continuation page when its
+	// content does not fit; empty for blocks that only ever shrink.
+	Title string
+}
+
+// printBlockTitles names the blocks whose content can continue on the next
+// page. Dates and the signature hold one value and only shrink.
+var printBlockTitles = map[string]string{
+	"client":          "KLIJENT",
+	"description":     "OPIS POSLA",
+	"items":           "STAVKE",
+	"billing":         "VRSTA DOKUMENTA",
+	"finishing":       "DORADA",
+	"parcels":         "PAKETI",
+	"delivery":        "NAČIN ISPORUKE",
+	"note":            "NAPOMENA",
+	"shippingAddress": "ADRESA ZA DOSTAVU",
+}
+
+func buildPrintGrid(layout *domain.PrintLayout) []PrintGridBlock {
+	if layout == nil {
+		return nil
+	}
+	grid := make([]PrintGridBlock, 0, len(layout.Blocks))
+	for _, b := range layout.Blocks {
+		grid = append(grid, PrintGridBlock{ID: b.ID, Column: b.X + 1, Row: b.Y + 1, W: b.W, H: b.H, Title: printBlockTitles[b.ID]})
+	}
+	return grid
+}
+
 func uppercaseLine(value *string) string {
 	if value == nil {
 		return ""
 	}
 	trimmed := strings.TrimSpace(*value)
 	return strings.ToUpper(trimmed)
+}
+
+// typedLine is a free-text value as the operator typed it, trimmed. Only the
+// client block is still forced to capitals; everything else keeps its case.
+func typedLine(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return strings.TrimSpace(*value)
+}
+
+// richLines renders free text line by line, with **bold** spans in <strong>.
+// Blank lines are dropped.
+func richLines(text string) []template.HTML {
+	var raw []string
+	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			raw = append(raw, line)
+		}
+	}
+	lines := make([]template.HTML, 0, len(raw))
+	for _, line := range richtext.BalanceLines(raw) {
+		lines = append(lines, richtext.HTML(line))
+	}
+	return lines
 }
 
 func derefString(value *string) string {
@@ -362,10 +432,18 @@ func jobDetailsHasContent(details *domain.JobDetails) bool {
 	if details.Quantity != nil {
 		return true
 	}
-	if details.FinishingNote != nil && strings.TrimSpace(*details.FinishingNote) != "" {
-		return true
-	}
+	// The finishing note is not part of the description: it prints in its own
+	// DORADA box (buildPrintFinishingLines).
 	return false
+}
+
+// buildPrintFinishingLines returns the "DORADA" box lines: the order's
+// finishing note as typed.
+func buildPrintFinishingLines(order domain.WorkOrder) []template.HTML {
+	if order.JobDetails == nil {
+		return nil
+	}
+	return richLines(typedLine(order.JobDetails.FinishingNote))
 }
 
 // buildPrintDescriptionLines returns the "opis posla" (job description) lines
@@ -374,26 +452,25 @@ func jobDetailsHasContent(details *domain.JobDetails) bool {
 // buildPrintItemLines so the two render in distinct panels. A description
 // typed as a product list or across several lines prints one entry per line.
 // Falls back to a placeholder when there is nothing to show.
-func buildPrintDescriptionLines(order domain.WorkOrder) []string {
-	var detailLines []string
+func buildPrintDescriptionLines(order domain.WorkOrder) []template.HTML {
+	var detailLines []template.HTML
 
 	if jobDetailsHasContent(order.JobDetails) {
-		pCode := uppercaseLine(order.JobDetails.ProductCode)
+		pCode := typedLine(order.JobDetails.ProductCode)
 		pWeight := ""
 		if order.JobDetails.PaperWeightGsm != nil {
 			pWeight = fmt.Sprintf("%dG", *order.JobDetails.PaperWeightGsm)
 		}
-		dims := uppercaseLine(order.JobDetails.Dimensions)
+		dims := typedLine(order.JobDetails.Dimensions)
 		qty := ""
 		if order.JobDetails.Quantity != nil {
 			qty = fmt.Sprintf("%dKOM", *order.JobDetails.Quantity)
 		}
-		fNote := uppercaseLine(order.JobDetails.FinishingNote)
 
-		raw := []string{pCode, pWeight, dims, qty, fNote}
+		raw := []string{pCode, pWeight, dims, qty}
 		for _, l := range raw {
 			if l != "" {
-				detailLines = append(detailLines, l)
+				detailLines = append(detailLines, template.HTML(template.HTMLEscapeString(l)))
 			}
 		}
 	}
@@ -401,16 +478,20 @@ func buildPrintDescriptionLines(order domain.WorkOrder) []string {
 	if len(detailLines) > 0 {
 		return detailLines
 	}
-	var descLines []string
+	var entries []string
 	for _, entry := range splitDescriptionEntries(order.JobDescription) {
-		if line := uppercaseString(entry); line != "" {
-			descLines = append(descLines, line)
+		if line := strings.TrimSpace(entry); line != "" {
+			entries = append(entries, line)
 		}
 	}
-	if len(descLines) > 0 {
-		return descLines
+	if len(entries) == 0 {
+		return []template.HTML{"OPIS POSLA NIJE UNET"}
 	}
-	return []string{"OPIS POSLA NIJE UNET"}
+	descLines := make([]template.HTML, 0, len(entries))
+	for _, line := range richtext.BalanceLines(entries) {
+		descLines = append(descLines, richtext.HTML(line))
+	}
+	return descLines
 }
 
 // buildPrintItemRows returns the "stavke" (line items) as table rows: name plus
@@ -423,7 +504,7 @@ func buildPrintDescriptionLines(order domain.WorkOrder) []string {
 func buildPrintItemRows(order domain.WorkOrder) []PrintItemRow {
 	var rows []PrintItemRow
 	for _, item := range order.InvoiceDraft.LineItems {
-		name := uppercaseString(item.Description)
+		name := strings.TrimSpace(item.Description)
 		if name == "" {
 			continue
 		}
@@ -454,22 +535,15 @@ func buildPrintItemRows(order domain.WorkOrder) []PrintItemRow {
 	return rows
 }
 
-func buildPrintNoteLines(order domain.WorkOrder) []string {
-	var lines []string
-	noteVal := uppercaseLine(order.Note)
-	if noteVal != "" {
-		lines = append(lines, noteVal)
-	}
+func buildPrintNoteLines(order domain.WorkOrder) []template.HTML {
+	lines := richLines(typedLine(order.Note))
 
 	for _, note := range order.CustomerNotes {
-		bodyVal := uppercaseString(note.Body)
-		if bodyVal != "" {
-			lines = append(lines, bodyVal)
-		}
+		lines = append(lines, richLines(note.Body)...)
 	}
 
 	if order.BillingDocumentNumber != nil && *order.BillingDocumentNumber != "" {
-		lines = append(lines, "BROJ DOKUMENTA: "+*order.BillingDocumentNumber)
+		lines = append(lines, template.HTML(template.HTMLEscapeString("BROJ DOKUMENTA: "+*order.BillingDocumentNumber)))
 	}
 
 	return lines
@@ -534,7 +608,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
       border-bottom: 2px solid #000;
       padding: 0 0 2mm;
       text-align: center;
-      font-size: 32px;
+      font-size: 28px;
       font-weight: 800;
       letter-spacing: 0;
     }
@@ -649,7 +723,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
     }
 
     .work-order-print-date {
-      font-size: 23px;
+      font-size: 20px;
       font-weight: 700;
       letter-spacing: 0;
     }
@@ -668,7 +742,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
     }
 
     .work-order-print-description-lines {
-      font-size: 24px;
+      font-size: 20px;
       font-weight: 400;
       line-height: 1.22;
       overflow-wrap: anywhere;
@@ -716,7 +790,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
     }
 
     .work-order-print-job-lines {
-      font-size: 24px;
+      font-size: 19px;
       font-weight: 400;
       line-height: 1.22;
       overflow-wrap: anywhere;
@@ -771,7 +845,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
        never touch the previous column. Scoped under the table so this padding
        wins over the shared cell-padding shorthand above. */
     .work-order-print-items-table .work-order-print-col-num {
-      width: 30mm;
+      width: 25mm;
       padding-left: 3mm;
       text-align: right;
       white-space: nowrap;
@@ -790,7 +864,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
     }
 
     .work-order-print-contact {
-      font-size: 25px;
+      font-size: 20px;
       font-weight: 800;
       line-height: 1.1;
       overflow-wrap: anywhere;
@@ -800,64 +874,86 @@ const htmlTemplateStr = `<!DOCTYPE html>
       margin-top: 3mm;
       border-top: 2px solid #000;
       padding-top: 2mm;
-      font-size: 26px;
+      font-size: 22px;
       font-weight: 800;
       letter-spacing: 0;
       overflow-wrap: anywhere;
     }
 
-    /* The delivery checklist keeps its right-hand column but its rows are pinned
-       to the bottom of the column, leaving the freed space at the top. */
+    /* The delivery checklist keeps its right-hand column; the DORADA box above
+       it takes the free height, which pins the rows to the bottom. Packing from
+       the top (no flex-end) keeps any overflow at the bottom edge, where the
+       fit script can measure it and shrink the list. */
     .work-order-print-delivery-box {
       display: flex;
       flex: 0 0 55mm;
       min-height: 0;
       min-width: 0;
       flex-direction: column;
-      justify-content: flex-end;
       border-left: 1px solid #000;
+    }
+
+    /* The checklist rows share one font size (set on this wrapper) and are sized
+       in em of it, so the fit script can shrink a long list as a whole. Rows keep
+       the height their label needs: a three-line label is never squeezed. */
+    .work-order-print-check-rows {
+      flex: 0 0 auto;
+      font-size: 15px;
     }
 
     .work-order-print-check-row {
       display: grid;
-      grid-template-columns: 1fr 10mm;
+      grid-template-columns: minmax(0, 1fr) 10mm;
       align-items: center;
-      min-height: 8.5mm;
+      width: 100%;
+      min-height: 2.15em;
       border-bottom: 1px solid #000;
-      padding-left: 2mm;
-      font-size: 15px;
+      padding: 0.15em 0 0.15em 2mm;
+      font-size: 1em;
       font-weight: 500;
       line-height: 1.05;
       overflow-wrap: anywhere;
     }
 
+    /* The box is about 1.5 times the row's font. Its tick is drawn, not typed:
+       a letter sits where the font's rounded metrics put it, which in a long
+       list shrunk to fit is against the top of the box. */
     .work-order-print-checkbox {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 6mm;
-      height: 6mm;
+      width: 1.3em;
+      height: 1.3em;
       margin: 0 auto;
       border: 1px solid #000;
-      font-size: 21px;
-      font-weight: 900;
-      line-height: 1;
+      font-size: 1.16em;
+    }
+
+    .work-order-print-cross {
+      display: block;
+      flex: 0 0 auto;
+      width: 0.8em;
+      height: 0.8em;
+      overflow: visible;
+      fill: none;
+      stroke: #000;
+      stroke-width: 1.7;
     }
 
     .work-order-print-billing-box {
       display: grid;
-      grid-template-columns: 50mm 55mm;
+      grid-template-columns: 50mm auto;
       align-content: center;
       justify-content: start;
       flex: 0 0 auto;
-      min-height: 22mm;
+      min-height: 19mm;
       border-top: 2px solid #000;
       padding: 2mm 2mm 2mm 5mm;
     }
 
     .work-order-print-billing-row {
       display: contents;
-      font-size: 21px;
+      font-size: 18px;
       font-weight: 800;
       line-height: 1.25;
     }
@@ -867,20 +963,24 @@ const htmlTemplateStr = `<!DOCTYPE html>
       align-items: center;
     }
 
+    /* The box of a document type: a small square like the delivery list's, not a
+       box as wide as a line. */
     .work-order-print-mark {
-      min-height: 6.5mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 5.5mm;
+      height: 5.5mm;
       margin: 0.5mm 0;
       border: 1px solid #000;
-      padding-left: 2mm;
-      font-size: 25px;
-      line-height: 1.05;
+      font-size: 16px;
     }
 
     .work-order-print-notes-row {
       display: grid;
       grid-template-columns: 78mm 1fr;
       flex: 0 0 auto;
-      min-height: 26mm;
+      min-height: 24mm;
       border-top: 2px solid #000;
     }
 
@@ -905,9 +1005,9 @@ const htmlTemplateStr = `<!DOCTYPE html>
 
     .work-order-print-note-lines,
     .work-order-print-address {
-      margin-top: 3mm;
-      font-size: 23px;
-      font-weight: 800;
+      margin-top: 2mm;
+      font-size: 17px;
+      font-weight: 400;
       line-height: 1.2;
       overflow-wrap: anywhere;
     }
@@ -946,8 +1046,38 @@ const htmlTemplateStr = `<!DOCTYPE html>
       line-height: 2.1;
     }
 
-    .work-order-print-delivery-spacer {
+    /* The DORADA box fills the free top of the delivery column, under PAKETI. Its
+       text shrinks to fit (auto-fit script), like opis posla and stavke. */
+    .work-order-print-finishing {
+      display: flex;
       flex: 1 1 auto;
+      min-height: 12mm;
+      flex-direction: column;
+      overflow: hidden;
+      border-bottom: 1px solid #000;
+      padding: 2mm 3mm;
+    }
+
+    /* With the delivery column switched off it is a row of the left stack, shown
+       only when there is something to finish. */
+    .work-order-print-finishing-solo {
+      flex: 0 0 auto;
+      max-height: 30mm;
+      border-top: 2px solid #000;
+      border-bottom: 0;
+    }
+
+    .work-order-print-finishing-lines {
+      margin-top: 1.5mm;
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+
+    /* Text prints as typed; bold is whatever the operator marked. */
+    .work-order-print-sheet strong {
+      font-weight: 800;
     }
 
     .work-order-print-signatures {
@@ -1030,16 +1160,272 @@ const htmlTemplateStr = `<!DOCTYPE html>
       border-bottom: 1px solid #000;
       padding-top: 2mm;
       text-align: center;
-      font-size: 21px;
+      font-size: 18px;
       font-style: italic;
       line-height: 1;
     }
+
+    /* print-grid:start */
+    /* The sheet drawn from an organization's own layout (D-031): one bordered
+       box per block on a 12 x 24 grid. This section is kept identical in
+       apps/web/src/assets/main.css and iris-api/internal/reports/work_order_pdf.go
+       (print-grid-css.test.ts compares them). Sizes inside a block are in em of
+       its [data-print-fit] element, so shrinking that one font size compresses
+       the whole block. */
+    .work-order-print-sheet-grid .work-order-print-title {
+      border-bottom: 0;
+    }
+
+    .work-order-print-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: repeat(24, minmax(0, 1fr));
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 0 1px 1px 0;
+    }
+
+    /* Neighbors share one line: each block overlaps the next by its border. */
+    .work-order-print-block {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      margin: 0 -1px -1px 0;
+      overflow: hidden;
+      border: 1px solid #000;
+      padding: 1.5mm 2.5mm;
+    }
+
+    .work-order-print-block > .work-order-print-label {
+      flex: 0 0 auto;
+      margin-bottom: 1mm;
+    }
+
+    .work-order-print-block-content {
+      min-width: 0;
+      font-weight: 400;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+
+    .work-order-print-block-client .work-order-print-block-content {
+      font-size: 22px;
+    }
+
+    .work-order-print-block .work-order-print-client-name {
+      padding: 0;
+      font-size: 1em;
+    }
+
+    .work-order-print-block .work-order-print-client-address {
+      padding: 0.5mm 0 0;
+      font-size: 0.55em;
+    }
+
+    .work-order-print-block .work-order-print-client-ids {
+      padding: 0.5mm 0 0;
+      font-size: 0.5em;
+    }
+
+    .work-order-print-block-issueDate,
+    .work-order-print-block-completionDate {
+      align-items: center;
+      justify-content: center;
+      gap: 0.5mm;
+      padding: 0.5mm 1mm;
+      text-align: center;
+    }
+
+    .work-order-print-block-issueDate > .work-order-print-label,
+    .work-order-print-block-completionDate > .work-order-print-label {
+      margin-bottom: 0;
+    }
+
+    .work-order-print-block-description .work-order-print-block-content {
+      font-size: 20px;
+      line-height: 1.22;
+    }
+
+    .work-order-print-block-items {
+      padding: 2mm 4mm;
+    }
+
+    .work-order-print-block-billing .work-order-print-block-content {
+      display: grid;
+      flex: 1 1 auto;
+      grid-template-columns: auto auto;
+      align-content: center;
+      justify-content: start;
+      column-gap: 5mm;
+      font-size: 18px;
+    }
+
+    .work-order-print-block .work-order-print-billing-row {
+      font-size: 1em;
+    }
+
+    .work-order-print-block .work-order-print-mark {
+      width: 1.3em;
+      height: 1.3em;
+      margin: 0.1em 0;
+      font-size: 1em;
+    }
+
+    .work-order-print-block-finishing .work-order-print-block-content {
+      font-size: 16px;
+    }
+
+    .work-order-print-block-parcels .work-order-print-block-content {
+      font-size: 14px;
+    }
+
+    .work-order-print-block .work-order-print-parcels {
+      border-bottom: 0;
+      padding: 0;
+      font-size: 1em;
+    }
+
+    .work-order-print-block .work-order-print-parcels-count {
+      font-size: 1.3em;
+    }
+
+    .work-order-print-block-delivery {
+      padding: 0;
+    }
+
+    .work-order-print-block-delivery .work-order-print-block-content {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      font-size: 15px;
+    }
+
+    /* Rows share the spare height but never shrink below their label, so a
+       list that is too long overflows the block and the fit pass shrinks it. */
+    .work-order-print-block .work-order-print-check-row {
+      flex: 1 0 auto;
+      min-height: 1.7em;
+      font-size: 1em;
+    }
+
+    .work-order-print-block .work-order-print-check-row:last-child {
+      border-bottom: 0;
+    }
+
+    .work-order-print-block-note .work-order-print-block-content,
+    .work-order-print-block-shippingAddress .work-order-print-block-content {
+      font-size: 17px;
+    }
+
+    .work-order-print-block-signature {
+      align-items: flex-end;
+    }
+
+    /* Pinned to the bottom by an auto margin, not flex-end: content too tall for
+       the block then overflows downwards, where the fit pass measures it. */
+    .work-order-print-signature {
+      width: 50%;
+      margin-top: auto;
+    }
+
+    .work-order-print-block .work-order-print-signature-value {
+      min-height: 1.6em;
+      padding-top: 0.3em;
+    }
+
+    /* Content that does not fit its block even at the smallest font: the block
+       keeps what fits and says that the rest is on the next page. */
+    .work-order-print-more {
+      flex: 0 0 auto;
+      margin-top: auto;
+      padding: 0.5mm 1mm 0;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1.1;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    /* The web sheet cannot cut its content back (React owns it), so its marker
+       lies over the block's last line instead of following the text. */
+    .work-order-print-more-overlay {
+      display: none;
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      margin: 0;
+      padding: 0.5mm 2.5mm 1mm;
+      background: #fff;
+    }
+
+    .work-order-print-block[data-overflow] > .work-order-print-more-overlay {
+      display: block;
+    }
+
+    /* A block whose content did not fit (D-031): its heading, then the block
+       drawn again at its natural height with everything in it. */
+    .work-order-print-continuation-section {
+      margin-bottom: 5mm;
+    }
+
+    .work-order-print-continuation-section * {
+      box-sizing: border-box;
+    }
+
+    .work-order-print-continuation-heading {
+      margin-bottom: 1.5mm;
+      font-size: 13px;
+      font-weight: 800;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .work-order-print-continuation-section .work-order-print-block {
+      margin: 0;
+      overflow: visible;
+    }
+
+    .work-order-print-continuation-section .work-order-print-label {
+      display: none;
+    }
+
+    .work-order-print-continuation-section .work-order-print-block-billing,
+    .work-order-print-continuation-section .work-order-print-block-delivery,
+    .work-order-print-continuation-section .work-order-print-block-parcels {
+      max-width: 90mm;
+    }
+    /* print-grid:end */
   </style>
 </head>
 <body>
-  <section class="work-order-print-sheet">
+  <section class="work-order-print-sheet{{if .Grid}} work-order-print-sheet-grid{{end}}">
     <h1 class="work-order-print-title">RADNI NALOG{{if .OrderNumber}}<span class="work-order-print-number">{{.OrderNumber}}</span>{{end}}</h1>
 
+    {{if .Grid}}
+    <!-- The organization's own layout (D-031): one box per block on the grid. -->
+    <div class="work-order-print-grid">
+      {{range $b := .Grid}}
+      <div class="work-order-print-block work-order-print-block-{{$b.ID}}" data-block="{{$b.ID}}" style="grid-column: {{$b.Column}} / span {{$b.W}}; grid-row: {{$b.Row}} / span {{$b.H}}"{{if $b.Title}} data-block-title="{{$b.Title}}"{{end}}>
+        {{if eq $b.ID "client"}}{{template "block-client" $}}
+        {{else if eq $b.ID "issueDate"}}{{template "block-issueDate" $}}
+        {{else if eq $b.ID "completionDate"}}{{template "block-completionDate" $}}
+        {{else if eq $b.ID "description"}}{{template "block-description" $}}
+        {{else if eq $b.ID "items"}}{{template "block-items" $}}
+        {{else if eq $b.ID "billing"}}{{template "block-billing" $}}
+        {{else if eq $b.ID "finishing"}}{{template "block-finishing" $}}
+        {{else if eq $b.ID "parcels"}}{{template "block-parcels" $}}
+        {{else if eq $b.ID "delivery"}}{{template "block-delivery" $}}
+        {{else if eq $b.ID "note"}}{{template "block-note" $}}
+        {{else if eq $b.ID "shippingAddress"}}{{template "block-shippingAddress" $}}
+        {{else if eq $b.ID "signature"}}{{template "block-signature" $}}
+        {{end}}
+      </div>
+      {{end}}
+    </div>
+    {{else}}
     <!-- KLIJENT + dates and OPIS POSLA span the full sheet width, above the
          two-column lower area (stavke/billing/notes beside the checklist). -->
     <div class="work-order-print-top-grid">
@@ -1094,7 +1480,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
               <tbody>
                 {{range $i, $row := .ItemLines}}
                   <tr>
-                    <td class="work-order-print-col-name"><span class="work-order-print-item-number">{{inc $i}}.</span><span class="work-order-print-item-text">{{$row.Name}}</span></td>
+                    <td class="work-order-print-col-name"><span class="work-order-print-item-number">{{inc $i}}.</span><span class="work-order-print-item-text">{{rich $row.Name}}</span></td>
                     {{range $row.Values}}<td class="work-order-print-col-num">{{.}}</td>{{end}}
                   </tr>
                 {{end}}
@@ -1116,11 +1502,13 @@ const htmlTemplateStr = `<!DOCTYPE html>
           {{range .BillingRows}}
             <div class="work-order-print-billing-row">
               <span>{{.Label}}</span>
-              <span class="work-order-print-mark">{{if .Checked}}X{{end}}</span>
+              <span class="work-order-print-mark">{{if .Checked}}{{template "cross"}}{{end}}</span>
             </div>
           {{end}}
         </div>
         {{end}}
+
+        {{if and .FinishingLines (not .ShowDelivery)}}{{template "finishing" .}}{{end}}
 
         <div class="work-order-print-notes-row{{if not .ShowShippingAddress}} work-order-print-notes-row-solo{{end}}">
           <div class="work-order-print-note-box">
@@ -1146,13 +1534,15 @@ const htmlTemplateStr = `<!DOCTYPE html>
       {{if .ShowDelivery}}
       <div class="work-order-print-delivery-box">
         {{if .Parcels}}{{template "parcels" .Parcels}}{{end}}
-        <div class="work-order-print-delivery-spacer"></div>
+        {{template "finishing" .}}
+        <div class="work-order-print-check-rows">
         {{range .DeliveryRows}}
           <div class="work-order-print-check-row">
             <span>{{.Label}}</span>
-            <span class="work-order-print-checkbox">{{if .Checked}}X{{end}}</span>
+            <span class="work-order-print-checkbox">{{if .Checked}}{{template "cross"}}{{end}}</span>
           </div>
         {{end}}
+        </div>
       </div>
       {{end}}
     </div>
@@ -1164,6 +1554,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
         <div class="work-order-print-signature-value">{{.ExecutedBy}}</div>
       </div>
     </div>
+    {{end}}
     {{end}}
   </section>
   <section class="work-order-print-continuation" hidden>
@@ -1198,7 +1589,8 @@ const htmlTemplateStr = `<!DOCTYPE html>
       // continuation page until the first sheet fits, leaving a note on the
       // first sheet saying how many moved.
       function splitItems() {
-        var panel = document.querySelector('.work-order-print-job-items');
+        var panel = document.querySelector('.work-order-print-block-items') ||
+          document.querySelector('.work-order-print-job-items');
         var lines = panel && panel.querySelector('.work-order-print-job-lines');
         var body = lines && lines.querySelector('tbody');
         var cont = document.querySelector('.work-order-print-continuation');
@@ -1227,7 +1619,9 @@ const htmlTemplateStr = `<!DOCTYPE html>
       }
       function fit(panelSelector, contentSelector) {
         var panel = document.querySelector(panelSelector);
-        var content = panel && panel.querySelector(contentSelector);
+        fitElement(panel, panel && panel.querySelector(contentSelector));
+      }
+      function fitElement(panel, content) {
         if (!panel || !content) return;
         content.style.fontSize = '';
         var size = parseFloat(getComputedStyle(content).fontSize);
@@ -1236,9 +1630,166 @@ const htmlTemplateStr = `<!DOCTYPE html>
           content.style.fontSize = size + 'px';
         }
       }
-      fit('.work-order-print-job-description', '.work-order-print-description-lines');
-      fit('.work-order-print-job-items', '.work-order-print-job-lines');
+      var MORE = 'NASTAVAK NA SLEDEĆOJ STRANI →';
+      function tooTall(block) {
+        return block.scrollHeight > block.clientHeight;
+      }
+      // Whether an element holds text of its own, beside its child elements.
+      function hasOwnText(el) {
+        for (var node = el.firstChild; node; node = node.nextSibling) {
+          if (node.nodeType === 3 && node.nodeValue.replace(/\s+/g, '') !== '') return true;
+        }
+        return false;
+      }
+      // The container whose children are the content's lines or rows: the
+      // first one, going down, that is more than a wrapper around one element.
+      function linesOf(content) {
+        var el = content;
+        while (el.children.length === 1 && !hasOwnText(el)) el = el.firstElementChild;
+        return el;
+      }
+      function lastTextNode(root) {
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        var last = null;
+        while (walker.nextNode()) {
+          if (walker.currentNode.nodeValue.replace(/\s+/g, '') !== '') last = walker.currentNode;
+        }
+        return last;
+      }
+      // Removes a node and every ancestor it leaves without text, up to root.
+      function prune(node, root) {
+        while (node && node !== root) {
+          var parent = node.parentNode;
+          parent.removeChild(node);
+          if (parent === root || parent.textContent.replace(/\s+/g, '') !== '') return;
+          node = parent;
+        }
+      }
+      // Cuts the first-page block back until it fits again: whole trailing
+      // lines or rows first, then the last one word by word.
+      function trimToFit(block, content) {
+        var lines = linesOf(content);
+        // Children are only lines when no text runs between them. In a
+        // sentence they are its bold words, and dropping those would leave
+        // the sentence standing without them.
+        while (!hasOwnText(lines) && tooTall(block) && lines.children.length > 1) {
+          lines.removeChild(lines.lastElementChild);
+        }
+        // Every round either takes one text node out or ends with a fit, so
+        // the number of text nodes bounds the loop.
+        var rounds = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, null);
+        var guard = 2;
+        while (rounds.nextNode()) guard++;
+        for (; guard > 0 && tooTall(block); guard--) {
+          var node = lastTextNode(content);
+          if (!node) return;
+          var text = node.nodeValue;
+          node.nodeValue = '';
+          if (tooTall(block)) {
+            // Too tall even without this text: it goes, the one before is next.
+            prune(node, content);
+            continue;
+          }
+          var low = 0;
+          var high = text.length;
+          while (low < high) {
+            var middle = (low + high + 1) >> 1;
+            node.nodeValue = text.slice(0, middle) + '…';
+            if (tooTall(block)) high = middle - 1; else low = middle;
+          }
+          var cut = low < text.length ? text.lastIndexOf(' ', low) : low;
+          var kept = text.slice(0, Math.max(cut, 0)).replace(/\s+$/, '');
+          if (kept === '') {
+            node.nodeValue = '';
+            prune(node, content);
+          } else {
+            node.nodeValue = kept + '…';
+          }
+        }
+      }
+      // A block that is still too tall at the smallest font: its whole content
+      // goes to the continuation page, and the block keeps what fits plus a
+      // marker. Returns that page's section, or null when the block fits.
+      function continueBlock(block) {
+        var content = block.querySelector('[data-print-fit]');
+        var title = block.getAttribute('data-block-title');
+        if (!content || !title || !tooTall(block)) return null;
+        var whole = content.cloneNode(true);
+        whole.style.fontSize = '';
+        whole.removeAttribute('data-print-fit');
+        var box = document.createElement('div');
+        box.className = 'work-order-print-block work-order-print-block-' + block.getAttribute('data-block');
+        box.appendChild(whole);
+        var section = newSection(block.getAttribute('data-block'), title);
+        section.appendChild(box);
+        block.setAttribute('data-overflow', '');
+        var more = document.createElement('div');
+        more.className = 'work-order-print-more';
+        more.textContent = MORE;
+        block.appendChild(more);
+        trimToFit(block, content);
+        return section;
+      }
+      function newSection(id, title) {
+        var section = document.createElement('div');
+        section.className = 'work-order-print-continuation-section';
+        section.setAttribute('data-block', id);
+        var heading = document.createElement('div');
+        heading.className = 'work-order-print-continuation-heading';
+        heading.textContent = title;
+        section.appendChild(heading);
+        return section;
+      }
+      var blocks = document.querySelectorAll('.work-order-print-grid > .work-order-print-block');
+      var sections = {};
+      if (blocks.length) {
+        // An organization's own layout: every block shrinks its marked content
+        // to its fixed box. Mirrors the grid branch of WorkOrderPrintSheet.tsx.
+        for (var b = 0; b < blocks.length; b++) {
+          fitElement(blocks[b], blocks[b].querySelector('[data-print-fit]'));
+        }
+        // What still does not fit continues on the next page (Stavke below).
+        for (var c = 0; c < blocks.length; c++) {
+          if (blocks[c].getAttribute('data-block') === 'items') continue;
+          var section = continueBlock(blocks[c]);
+          if (section) sections[blocks[c].getAttribute('data-block')] = section;
+        }
+      } else {
+        fit('.work-order-print-job-description', '.work-order-print-description-lines');
+        fit('.work-order-print-job-items', '.work-order-print-job-lines');
+        // The checklist first: when it shrinks, the DORADA box above it grows.
+        fit('.work-order-print-delivery-box', '.work-order-print-check-rows');
+        fit('.work-order-print-finishing', '.work-order-print-finishing-lines');
+      }
       splitItems();
+      // The continuation page of a layout: one section per block that did not
+      // fit, in the order of the sheet. Stavke alone keep the page they always
+      // had (their name in the title, no heading).
+      (function () {
+        var cont = document.querySelector('.work-order-print-continuation');
+        var contLines = cont && cont.querySelector('.work-order-print-continuation-lines');
+        if (!cont || !contLines || !blocks.length) return;
+        var others = Object.keys(sections).length > 0;
+        if (!cont.hidden) {
+          var items = document.querySelector('.work-order-print-block-items');
+          var stavke = newSection('items', items ? items.getAttribute('data-block-title') : '');
+          if (!others) stavke.removeChild(stavke.firstChild);
+          stavke.appendChild(contLines);
+          sections.items = stavke;
+        } else if (!others) {
+          return;
+        } else {
+          contLines.parentNode.removeChild(contLines);
+        }
+        for (var s = 0; s < blocks.length; s++) {
+          var ready = sections[blocks[s].getAttribute('data-block')];
+          if (ready) cont.appendChild(ready);
+        }
+        if (others) {
+          cont.querySelector('.work-order-print-continuation-title span:last-child').textContent = 'NASTAVAK';
+          cont.hidden = false;
+        }
+      })();
       // Shrink any numeric stavke cell whose value is too wide for its fixed
       // column, so large figures scale down instead of overflowing.
       var cells = document.querySelectorAll('.work-order-print-job-lines .work-order-print-col-num');
@@ -1255,6 +1806,125 @@ const htmlTemplateStr = `<!DOCTYPE html>
   </script>
 </body>
 </html>
+{{define "cross"}}<svg class="work-order-print-cross" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.6 1.6 8.4 8.4M8.4 1.6 1.6 8.4"/></svg>{{end}}
+
+{{define "finishing"}}
+<div class="work-order-print-finishing{{if not .ShowDelivery}} work-order-print-finishing-solo{{end}}">
+  <div class="work-order-print-label">DORADA</div>
+  <div class="work-order-print-finishing-lines">
+    {{range .FinishingLines}}<div>{{.}}</div>{{end}}
+  </div>
+</div>
+{{end}}
+{{define "block-client"}}
+<div class="work-order-print-label">KLIJENT</div>
+<div class="work-order-print-block-content" data-print-fit>
+  <div class="work-order-print-client-name">{{.ClientName}}</div>
+  {{if .ClientAddress}}<div class="work-order-print-client-address">{{.ClientAddress}}</div>{{end}}
+  {{if or .ClientPib .ClientMb}}
+    <div class="work-order-print-client-ids">
+      {{if .ClientPib}}<span>PIB: {{.ClientPib}}</span>{{end}}
+      {{if .ClientMb}}<span>MB: {{.ClientMb}}</span>{{end}}
+    </div>
+  {{end}}
+</div>
+{{end}}
+{{define "block-issueDate"}}
+<div class="work-order-print-date" data-print-fit>{{.IssueDate}}</div>
+<div class="work-order-print-label">DATUM IZDAVANJA</div>
+{{end}}
+{{define "block-completionDate"}}
+<div class="work-order-print-date" data-print-fit>{{.PlannedDate}}</div>
+<div class="work-order-print-label">ROK ZAVRŠETKA POSLA</div>
+{{end}}
+{{define "block-description"}}
+<div class="work-order-print-label">OPIS POSLA</div>
+<div class="work-order-print-block-content{{if gt .DescriptionColumns 1}} work-order-print-description-columns{{end}}"{{if gt .DescriptionColumns 1}} style="column-count: {{.DescriptionColumns}}"{{end}} data-print-fit>
+  {{range .DescriptionLines}}
+    <div>{{.}}</div>
+  {{end}}
+</div>
+{{end}}
+{{define "block-items"}}
+<div class="work-order-print-label">STAVKE</div>
+<div class="work-order-print-job-lines" data-print-fit>
+  <table class="work-order-print-items-table">
+    <thead>
+      <tr>
+        <th class="work-order-print-col-name">NAZIV</th>
+        {{range .ItemHeaders}}<th class="work-order-print-col-num">{{.}}</th>{{end}}
+      </tr>
+    </thead>
+    <tbody>
+      {{range $i, $row := .ItemLines}}
+        <tr>
+          <td class="work-order-print-col-name"><span class="work-order-print-item-number">{{inc $i}}.</span><span class="work-order-print-item-text">{{rich $row.Name}}</span></td>
+          {{range $row.Values}}<td class="work-order-print-col-num">{{.}}</td>{{end}}
+        </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+<div class="work-order-print-job-footer">
+  {{if .ContactPerson}}
+    <div class="work-order-print-contact">{{.ContactPerson}}</div>
+  {{end}}
+  {{if .TotalPrice}}
+    <div class="work-order-print-total">UKUPNA CENA: {{.TotalPrice}}</div>
+  {{end}}
+</div>
+{{end}}
+{{define "block-billing"}}
+<div class="work-order-print-block-content" data-print-fit>
+  {{range .BillingRows}}
+    <div class="work-order-print-billing-row">
+      <span>{{.Label}}</span>
+      <span class="work-order-print-mark">{{if .Checked}}{{template "cross"}}{{end}}</span>
+    </div>
+  {{end}}
+</div>
+{{end}}
+{{define "block-finishing"}}
+<div class="work-order-print-label">DORADA</div>
+<div class="work-order-print-block-content" data-print-fit>
+  {{range .FinishingLines}}<div>{{.}}</div>{{end}}
+</div>
+{{end}}
+{{define "block-parcels"}}
+{{if .Parcels}}
+<div class="work-order-print-block-content" data-print-fit>{{template "parcels" .Parcels}}</div>
+{{else}}
+<div class="work-order-print-label">PAKETI</div>
+{{end}}
+{{end}}
+{{define "block-delivery"}}
+<div class="work-order-print-block-content" data-print-fit>
+  {{range .DeliveryRows}}
+    <div class="work-order-print-check-row">
+      <span>{{.Label}}</span>
+      <span class="work-order-print-checkbox">{{if .Checked}}{{template "cross"}}{{end}}</span>
+    </div>
+  {{end}}
+</div>
+{{end}}
+{{define "block-note"}}
+<div class="work-order-print-label">NAPOMENA</div>
+<div class="work-order-print-block-content" data-print-fit>
+  {{range .NoteLines}}
+    <div>{{.}}</div>
+  {{end}}
+</div>
+{{end}}
+{{define "block-shippingAddress"}}
+<div class="work-order-print-label">ADRESA ZA DOSTAVU:</div>
+<div class="work-order-print-block-content" data-print-fit>{{.ShippingAddress}}</div>
+{{end}}
+{{define "block-signature"}}
+<div class="work-order-print-signature">
+  <div class="work-order-print-label work-order-print-align-right">IZDAO / IZVRŠILAC</div>
+  <div class="work-order-print-signature-value" data-print-fit>{{.ExecutedBy}}</div>
+</div>
+{{end}}
 {{define "parcels"}}
 <div class="work-order-print-parcels{{if .Blank}} work-order-print-parcels-blank{{end}}">
   <div class="work-order-print-label">PAKETI</div>
@@ -1274,6 +1944,8 @@ const htmlTemplateStr = `<!DOCTYPE html>
 var parsedTemplate = template.Must(template.New("work_order").Funcs(template.FuncMap{
 	// inc renders a 1-based ordinal for enumerated stavke entries.
 	"inc": func(i int) int { return i + 1 },
+	// rich renders a stavka name as typed, with its **bold** spans.
+	"rich": richtext.HTML,
 }).Parse(htmlTemplateStr))
 
 // ResolvePrintShippingAddress returns the order's explicit delivery address only.
@@ -1281,7 +1953,7 @@ var parsedTemplate = template.Must(template.New("work_order").Funcs(template.Fun
 // delivery address is meant to be a separate destination, and the client's own
 // address is shown at the top of the nalog (under the client name).
 func ResolvePrintShippingAddress(order domain.WorkOrder) string {
-	return uppercaseLine(order.Shipping.ShippingAddress)
+	return typedLine(order.Shipping.ShippingAddress)
 }
 
 // PrintParcels is the "PAKETI" box: the packages the order is sent in with each
@@ -1399,16 +2071,19 @@ func RenderWorkOrderHTML(order domain.WorkOrder, printCtx PrintContext, settings
 		ItemHeaders:        itemHeaders,
 		ItemLines:          itemLines,
 		TotalPrice:         formatPrintPrice(order.Price),
-		ContactPerson:      uppercaseLine(order.ContactPerson),
+		ContactPerson:      typedLine(order.ContactPerson),
 		DeliveryRows:       getPrintDeliveryRows(order.Shipping, printCtx.EnumValues),
 		PlannedDate:        formatOptionalDate(plannedDate),
 		BillingRows:        getPrintBillingRows(resolveBillingDocumentType(order, settings.BillingDefaults), printCtx.EnumValues, order.IsPaid),
 		NoteLines:          buildPrintNoteLines(order),
-		ShippingAddress:    ResolvePrintShippingAddress(order),
+		ShippingAddress:    richtext.HTML(ResolvePrintShippingAddress(order)),
+		FinishingLines:     buildPrintFinishingLines(order),
 		Parcels:            ResolvePrintParcels(order.Shipping),
 		Completed:          completed,
 		CompletionDate:     formatOptionalDate(order.CompletionDate),
 		ExecutedBy:         execBy,
+
+		Grid: buildPrintGrid(settings.PrintLayout),
 
 		ShowDelivery:        sections.Delivery,
 		ShowBilling:         sections.Billing,

@@ -13,6 +13,9 @@ import { Check, Eye, EyeOff, ListPlus, Loader2, MapPin, Package, Pencil, Plus, S
 import { toast } from "sonner";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RichText } from "@/components/ui/rich-text";
+import { RichTextInput } from "@/components/ui/rich-text-input";
+import { stripRichText } from "@/lib/rich-text";
 import {
   Select,
   SelectContent,
@@ -384,6 +387,14 @@ export function getFirstWorkOrderFormErrorTarget(
   const path = getFirstErrorPath(errors as Record<string, unknown>);
   return path ? ERROR_FIELD_IDS[path] ?? path : null;
 }
+
+const EMPTY_JOB_DETAILS: NonNullable<WorkOrderFormValues["jobDetails"]> = {
+  productCode: null,
+  paperWeightGsm: null,
+  dimensions: null,
+  quantity: null,
+  finishingNote: null,
+};
 
 export function isEmptyJobDetails(
   details: WorkOrderFormValues["jobDetails"],
@@ -1309,10 +1320,11 @@ export function WorkOrderForm({
   // Nudge operators who typed a product list into the opis posla to enter it
   // as stavke instead, until the order has at least as many lines as the list.
   const watchedJobDescription = watch("jobDescription");
+  const watchedJobDetails = watch("jobDetails");
   const descriptionListLength = useMemo(
     () =>
-      looksLikeItemList(watchedJobDescription)
-        ? parseLineItemsFromText(watchedJobDescription).length
+      looksLikeItemList(stripRichText(watchedJobDescription))
+        ? parseLineItemsFromText(stripRichText(watchedJobDescription)).length
         : 0,
     [watchedJobDescription],
   );
@@ -2036,10 +2048,10 @@ export function WorkOrderForm({
                                 target="_blank"
                                 rel="noopener"
                                 title={t("workOrders.form.openCatalogItem", {
-                                  name: invoiceLineItems[index]?.description ?? "",
+                                  name: stripRichText(invoiceLineItems[index]?.description),
                                 })}
                                 aria-label={t("workOrders.form.openCatalogItem", {
-                                  name: invoiceLineItems[index]?.description ?? "",
+                                  name: stripRichText(invoiceLineItems[index]?.description),
                                 })}
                                 className="iris-focusable inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-muted px-2 text-[10px] font-medium uppercase tracking-[0.4px] text-[color:var(--iris-ink-mute)] hover:text-foreground hover:underline"
                               >
@@ -2056,18 +2068,29 @@ export function WorkOrderForm({
                               </span>
                             )}
                             {isEditingLine ? (
-                              <input
-                                id={`invoiceDraft.lineItems.${index}.description`}
-                                aria-label={t("workOrders.form.colDescription")}
-                                placeholder={t("workOrders.form.colDescription")}
-                                className="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent py-1 text-[13px] font-medium max-sm:order-last max-sm:basis-full text-foreground outline-none placeholder:font-normal placeholder:text-[color:var(--iris-ink-faint)] focus:border-border"
-                                {...register(
-                                  `invoiceDraft.lineItems.${index}.description` as const,
+                              <Controller
+                                name={`invoiceDraft.lineItems.${index}.description` as const}
+                                control={control}
+                                render={({ field }) => (
+                                  <RichTextInput
+                                    id={`invoiceDraft.lineItems.${index}.description`}
+                                    aria-label={t("workOrders.form.colDescription")}
+                                    placeholder={t("workOrders.form.colDescription")}
+                                    disabled={readOnly}
+                                    wrapperClassName="min-w-0 flex-1 max-sm:order-last max-sm:basis-full"
+                                    toolbarPlacement="below"
+                                    className="min-h-0 border-0 border-b border-transparent bg-transparent py-1 text-[13px] text-foreground outline-none focus:border-border"
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                    onBlur={field.onBlur}
+                                  />
                                 )}
                               />
                             ) : (
-                              <span className="min-w-0 flex-1 py-1 text-[13px] font-medium text-foreground max-sm:order-last max-sm:basis-full sm:truncate">
-                                {invoiceLineItems[index]?.description || (
+                              <span className="min-w-0 flex-1 py-1 text-[13px] text-foreground max-sm:order-last max-sm:basis-full sm:truncate">
+                                {invoiceLineItems[index]?.description ? (
+                                  <RichText text={invoiceLineItems[index]?.description} />
+                                ) : (
                                   <span className="font-normal text-[color:var(--iris-ink-faint)]">
                                     {t("workOrders.form.colDescription")}
                                   </span>
@@ -2370,21 +2393,31 @@ export function WorkOrderForm({
             >
               {/* Grows with the text (field-sizing where supported, a
                   line-count fallback elsewhere), so a typed list stays readable. */}
-              <textarea
-                id="jobDescription"
-                rows={Math.min(
-                  10,
-                  Math.max(2, (watchedJobDescription ?? "").split("\n").length),
+              <Controller
+                name="jobDescription"
+                control={control}
+                render={({ field }) => (
+                  <RichTextInput
+                    id="jobDescription"
+                    multiline
+                    aria-labelledby="jobDescription-label"
+                    aria-invalid={Boolean(errors.jobDescription)}
+                    disabled={readOnly}
+                    className={`${underlineInput} max-h-80 min-h-[3.5em] overflow-y-auto`}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                  />
                 )}
-                className={`${underlineInput} max-h-80 resize-none [field-sizing:content]`}
-                {...register("jobDescription")}
               />
               {showDescriptionListHint && (
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-l-2 border-[color:var(--iris-accent)] pl-2 text-[11px] text-[color:var(--iris-ink-soft)]">
                   <span>{t("workOrders.form.descriptionLooksLikeList")}</span>
                   <button
                     type="button"
-                    onClick={() => setTextImportSource(watchedJobDescription ?? "")}
+                    onClick={() =>
+                      setTextImportSource(stripRichText(watchedJobDescription))
+                    }
                     className="iris-focusable inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2"
                   >
                     <ListPlus className="h-3.5 w-3.5" />
@@ -2392,6 +2425,34 @@ export function WorkOrderForm({
                   </button>
                 </div>
               )}
+            </FieldShell>
+
+            {/* What the finishing crew has to do. Prints in the DORADA box of
+                the nalog, under the packages. */}
+            <FieldShell
+              id="finishingNote"
+              label={t("workOrders.form.finishing")}
+              hint={t("workOrders.form.finishingHint")}
+              full
+            >
+              <RichTextInput
+                id="finishingNote"
+                multiline
+                aria-labelledby="finishingNote-label"
+                disabled={readOnly}
+                className={`${underlineInput} max-h-40 overflow-y-auto`}
+                value={watchedJobDetails?.finishingNote}
+                onChange={(next) =>
+                  setValue(
+                    "jobDetails",
+                    {
+                      ...(watchedJobDetails ?? EMPTY_JOB_DETAILS),
+                      finishingNote: next === "" ? null : next,
+                    },
+                    { shouldDirty: true },
+                  )
+                }
+              />
             </FieldShell>
 
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
@@ -2547,16 +2608,25 @@ export function WorkOrderForm({
                 error={errors.shipping?.shippingAddress?.message}
                 full
               >
-                <input
-                  id="shippingAddress"
-                  className={underlineInput}
-                  style={{
-                    animation:
-                      "iris-fade-up 280ms var(--iris-ease-out) both",
-                  }}
-                  {...register("shipping.shippingAddress", {
-                    setValueAs: (v: string) => (v === "" ? null : v),
-                  })}
+                <Controller
+                  name="shipping.shippingAddress"
+                  control={control}
+                  render={({ field }) => (
+                    <RichTextInput
+                      id="shippingAddress"
+                      aria-labelledby="shippingAddress-label"
+                      aria-invalid={Boolean(errors.shipping?.shippingAddress)}
+                      disabled={readOnly}
+                      className={underlineInput}
+                      style={{
+                        animation:
+                          "iris-fade-up 280ms var(--iris-ease-out) both",
+                      }}
+                      value={field.value}
+                      onChange={(next) => field.onChange(next === "" ? null : next)}
+                      onBlur={field.onBlur}
+                    />
+                  )}
                 />
                 {/* Fill the delivery address with the client firm's own
                     (registry/location) address in one click. */}
@@ -2830,12 +2900,22 @@ export function WorkOrderForm({
               error={errors.note?.message}
               full
             >
-              <textarea
-                id="note"
-                rows={3}
-                placeholder={t("workOrders.form.notePlaceholder")}
-                className={`${underlineInput} resize-none`}
-                {...register("note")}
+              <Controller
+                name="note"
+                control={control}
+                render={({ field }) => (
+                  <RichTextInput
+                    id="note"
+                    multiline
+                    aria-labelledby="note-label"
+                    placeholder={t("workOrders.form.notePlaceholder")}
+                    disabled={readOnly}
+                    className={`${underlineInput} max-h-40 min-h-[4.5em] overflow-y-auto`}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                  />
+                )}
               />
             </FieldShell>
           </div>
@@ -2952,7 +3032,7 @@ function SummaryPanel({ watch, isEdit, isAdmin }: SummaryPanelProps): React.JSX.
   const rows: Array<[string, string]> = isAdmin
     ? [
         [t("workOrders.summary.client"), clientName || "-"],
-        [t("workOrders.summary.description"), jobDescription || "-"],
+        [t("workOrders.summary.description"), stripRichText(jobDescription) || "-"],
         [
           t("workOrders.detail.documentType"),
           billingDocumentType
@@ -2970,7 +3050,7 @@ function SummaryPanel({ watch, isEdit, isAdmin }: SummaryPanelProps): React.JSX.
       ]
     : [
         [t("workOrders.summary.client"), clientName || "-"],
-        [t("workOrders.summary.description"), jobDescription || "-"],
+        [t("workOrders.summary.description"), stripRichText(jobDescription) || "-"],
         [t("workOrders.notice.dueDate"), dueDate ? formatWorkOrderDate(dueDate) : "-"],
       ];
 

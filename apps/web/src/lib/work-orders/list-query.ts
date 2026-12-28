@@ -3,6 +3,7 @@
 // `GET /work-orders` applies them. Fixture mode serves the list through this,
 // so keep the two behaviorally identical when changing either.
 
+import { stripRichText } from "@/lib/rich-text";
 import i18n from "@/i18n";
 import {
   formatWorkOrderDate,
@@ -36,7 +37,8 @@ export function workOrderSearchText(order: WorkOrder): string {
   const parts: string[] = [
     order.orderNumber,
     order.clientName,
-    order.jobDescription,
+    // Without the bold markers, so a search matches across a bold span.
+    stripRichText(order.jobDescription),
   ];
   if (order.assignment.assignedTo) parts.push(order.assignment.assignedTo);
   if (order.assignment.priority) {
@@ -132,7 +134,7 @@ function sortValue(order: WorkOrder, field: string): string | number | null {
     case "clientName":
       return foldSearchText(order.clientName);
     case "jobDescription":
-      return foldSearchText(order.jobDescription);
+      return foldSearchText(stripRichText(order.jobDescription));
     case "status":
       return order.status;
     case "assignedTo":

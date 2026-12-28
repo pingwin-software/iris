@@ -47,7 +47,7 @@ vars and must not be committed.
   `iris-api/openapi.yaml`. See the contract-sync rule in the root
   [CLAUDE.md](../../CLAUDE.md).
 - Shop-wide **organization settings** (`src/types/settings.ts`) flow through
-  `src/contexts/OrganizationContext.ts` (firm name, PDF sections, billing/priority
+  `src/contexts/OrganizationContext.ts` (firm name, print layout and its derived PDF sections, billing/priority
   defaults, shipping-options toggle). Gate dependent form fields/columns/filters on
   them — use the `add-settings-flag` skill.
 - The work-order form takes a per-order **edit lock** via `useWorkOrderEditLock`
@@ -86,6 +86,27 @@ vars and must not be committed.
   The printable dispatch list ("Štampaj raspored", D-028) is `/planning/print?date=&to=&by=machine|person&source=`
   (`pages/PlanningPrintPage.tsx`, rendered outside the app shell; grouping in pure `lib/planning/dispatch.ts`,
   sheets in `components/planning/DispatchList.tsx`, print rules `dispatch-print-*` in `main.css`).
+- **Print layout** (D-031): `WorkOrderPrintSheet` draws the built-in sheet, or one box per block when
+  `useOrganization().printLayout` (or its `layout` prop, which the editor uses for its draft) is set; rules in
+  `lib/print-layout.ts` (twin of the API's `internal/printlayout`), grid CSS in the marked `print-grid`
+  section of `main.css` (kept identical to the PDF template's). The sheet's rules are **not** inside
+  `@media print` (only the page-level ones are): the sheet is hidden on screen unless it gets `screen`,
+  so its text fit also runs when the print styles apply. A block that still does not fit gets `data-overflow`
+  (its marker shows) and, outside the editor's preview, a copy on a continuation page rendered from state;
+  Stavke hide the rows that do not fit (`splitItemRows`, on the built-in sheet too) and print them there. A tick is
+  the drawn `PrintCross` (the PDF's `cross` template), never a typed letter: font metrics put a letter off centre;
+  the print rules turn the app shell around a printed sheet into plain blocks (`:has`), or the shell would
+  clip the print to one page. **Editor**: `/settings/print-layout`
+  (`pages/PrintLayoutPage.tsx`, admins, desktop; card `settings/PrintLayoutSettings.tsx` replaced the PDF
+  sections list). `components/print-layout/PrintLayoutCanvas.tsx` shows the real sheet scaled, under
+  handles on the same grid; every change comes from the pure engine `lib/print-layout-editor.ts`
+  (move / resize / remove / add return a valid layout or `null`; a moved block trades places with what
+  it got past the middle of, otherwise blocks in the way keep what is not covered, and only what cannot
+  be trimmed is relocated, never under half its size; keyboard steps trade at once (`stepPast`); undo
+  history). The page reads `GET /settings` itself and stays read-only until it has them; handles render
+  in spec order so a dragged one never moves in the DOM (it would lose pointer capture), samples from `lib/print-layout-samples.ts`. A new block needs a spec (both
+  twins), a `block-<id>` template on both sides, a name under `settings.printLayout.blocks` and, if
+  optional data can go missing, a line in `unprintedBlocks`.
 - **Landing page** (`/home`, public, outside the auth gate next to the public tracking route):
   `pages/HomePage.tsx` composes `components/home/` (the hero's live work order, status explorer, feature cards with looping SVG scenes `FeatureScene` + `feature-scenes.css` (paused off screen, finished frame under reduced motion),
   module playground, price list `PricingPlans` (data in `lib/home/pricing.json`, shared with the downloadable

@@ -17,6 +17,7 @@ import (
 	"github.com/LosBobes/iris/iris-api/internal/backups"
 	"github.com/LosBobes/iris/iris-api/internal/domain"
 	"github.com/LosBobes/iris/iris-api/internal/reports"
+	"github.com/LosBobes/iris/iris-api/internal/richtext"
 	"github.com/LosBobes/iris/iris-api/internal/store"
 	"github.com/getsentry/sentry-go"
 	sentryhttp "github.com/getsentry/sentry-go/http"
@@ -1062,7 +1063,7 @@ func (s *Server) handlePublicWorkOrderStatus(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, domain.PublicWorkOrderStatus{
 		OrderNumber:       workOrder.OrderNumber,
 		ClientName:        workOrder.ClientName,
-		JobDescription:    workOrder.JobDescription,
+		JobDescription:    richtext.Strip(workOrder.JobDescription),
 		Status:            workOrder.Status,
 		DueDate:           workOrder.DueDate,
 		CustomerNoteCount: len(workOrder.CustomerNotes),

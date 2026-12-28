@@ -103,7 +103,7 @@ describe("WorkOrderForm text import", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     const descriptions = screen.getAllByRole("textbox", { name: strings.colDescription });
-    expect(descriptions.map((input) => (input as HTMLInputElement).value)).toEqual([
+    expect(descriptions.map((input) => input.textContent)).toEqual([
       "Mango",
       "Kokos",
       "Sveca amber",
@@ -127,6 +127,6 @@ describe("WorkOrderForm text import", () => {
     );
     await user.click(within(dialog).getByRole("button", { name: "Dodaj 1 stavku" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(screen.getByRole("textbox", { name: strings.colDescription })).toHaveValue("Baner");
+    expect(screen.getByRole("textbox", { name: strings.colDescription })).toHaveTextContent("Baner");
   });
 });

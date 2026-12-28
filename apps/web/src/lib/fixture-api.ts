@@ -1,3 +1,4 @@
+import { stripRichText } from '@/lib/rich-text'
 import { isPasswordTooLong } from '@/lib/password'
 import { APP_VERSION } from '@/lib/app-version'
 import rawCustomers from '@/fixtures/customers.json'
@@ -46,12 +47,14 @@ import {
   type OrganizationSettings,
   type PDFSections,
   type PrintItemColumn,
+  type PrintLayout,
   type PriorityDefaults,
   type PublicOrganization,
   type SellerIdentity,
   normalizeOrganizationModules,
 } from '@/types/settings'
 import { normalizeSellerIdentity } from '@/lib/seller-identity'
+import { derivePdfSections, normalizePrintLayout, validatePrintLayout } from '@/lib/print-layout'
 import type {
   PlatformAdminSummary,
   PlatformMetrics,
@@ -277,7 +280,7 @@ function normalizeInvoiceDraft(
             normalizeInvoiceLineItem({
               id: 'line-1',
               kind: 'service',
-              description: raw.jobDescription,
+              description: stripRichText(raw.jobDescription),
               quantity: 1,
               unit: 'kom',
               unitPrice: raw.price ?? 0,
@@ -567,6 +570,7 @@ let nextCatalogSequence = 8
 
 let firmName = DEFAULT_FIRM_NAME
 let pdfSections: PDFSections = { ...DEFAULT_PDF_SECTIONS }
+let printLayout: PrintLayout | null = null
 let billingDefaults: BillingDefaults = { ...DEFAULT_BILLING_DEFAULTS }
 let priorityDefaults: PriorityDefaults = { ...DEFAULT_PRIORITY_DEFAULTS }
 let printItemColumns: PrintItemColumn[] = [...DEFAULT_PRINT_ITEM_COLUMNS]
@@ -1166,13 +1170,18 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
     },
 
     async getSettings(): Promise<OrganizationSettings> {
-      return { firmName, pdfSections, billingDefaults, priorityDefaults, printItemColumns, showShippingOptions, sellerIdentity: sellerIdentity ? { ...sellerIdentity } : null, modules: { ...modules } }
+      return { firmName, pdfSections, billingDefaults, priorityDefaults, printItemColumns, printLayout: printLayout ? normalizePrintLayout(printLayout) : null, showShippingOptions, sellerIdentity: sellerIdentity ? { ...sellerIdentity } : null, modules: { ...modules } }
     },
 
     async updateSettings(
       settings: Partial<Omit<OrganizationSettings, 'modules'>>,
     ): Promise<OrganizationSettings> {
-      // Like the server, any `modules` in the body is ignored.
+      // Like the server, any `modules` in the body is ignored. A layout the
+      // rules refuse rejects the whole call before anything is applied.
+      if (settings.printLayout) {
+        const problem = validatePrintLayout(settings.printLayout)
+        if (problem) throw new Error(problem)
+      }
       if (settings.firmName !== undefined) {
         const next = settings.firmName.trim()
         if (!next) throw new Error('Naziv firme je obavezan.')
@@ -1196,7 +1205,15 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       if (settings.sellerIdentity) {
         sellerIdentity = normalizeSellerIdentity(settings.sellerIdentity)
       }
-      return { firmName, pdfSections, billingDefaults, priorityDefaults, printItemColumns, showShippingOptions, sellerIdentity: sellerIdentity ? { ...sellerIdentity } : null, modules: { ...modules } }
+      // Like the API: a layout replaces the stored one and drives the section
+      // flags, null clears it and keeps the flags, absent leaves it alone.
+      if (settings.printLayout === null) {
+        printLayout = null
+      } else if (settings.printLayout !== undefined) {
+        printLayout = normalizePrintLayout(settings.printLayout)
+        pdfSections = derivePdfSections(printLayout, pdfSections)
+      }
+      return { firmName, pdfSections, billingDefaults, priorityDefaults, printItemColumns, printLayout: printLayout ? normalizePrintLayout(printLayout) : null, showShippingOptions, sellerIdentity: sellerIdentity ? { ...sellerIdentity } : null, modules: { ...modules } }
     },
 
     async getPublicOrganization(slug): Promise<PublicOrganization | null> {
@@ -1574,7 +1591,7 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       const esc = (value: string): string =>
         value.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] ?? c)
       const lines = order.invoiceDraft.lineItems
-        .map((li) => `<li>${esc(li.description)} — ${li.quantity} ${esc(li.unit)}</li>`)
+        .map((li) => `<li>${esc(stripRichText(li.description))} — ${li.quantity} ${esc(li.unit)}</li>`)
         .join('')
       return `<!doctype html><html lang="sr-Latn"><head><meta charset="utf-8"><style>
         body{font-family:Geist,system-ui,sans-serif;margin:0;padding:24px;color:#24201d;background:#fff}
@@ -1585,7 +1602,7 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       </style></head><body>
         <h1>RADNI NALOG ${esc(order.orderNumber || '')}</h1>
         <div class="k">Klijent</div><div class="v">${esc(order.clientName || '-')}</div>
-        <div class="k">Opis</div><div class="v">${esc(order.jobDescription || '-')}</div>
+        <div class="k">Opis</div><div class="v">${esc(stripRichText(order.jobDescription) || '-')}</div>
         <div class="k">Rok</div><div class="v">${esc(order.dueDate || '-')}</div>
         <div class="k">Stavke</div><ul>${lines || '<li>—</li>'}</ul>
         <p style="color:#8a8178;font-size:11px">Pregled (demo režim) — stvarni izgled generiše servis.</p>

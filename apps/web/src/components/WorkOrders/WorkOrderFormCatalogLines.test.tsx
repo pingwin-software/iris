@@ -143,8 +143,8 @@ describe("WorkOrderForm catalog lines", () => {
     await user.clear(descriptions[1]);
     await user.type(descriptions[1], "Baner 6 m2");
 
-    expect(descriptions[0]).toHaveValue("Baner 0,5 m2");
-    expect(descriptions[1]).toHaveValue("Baner 6 m2");
+    expect(descriptions[0]).toHaveTextContent("Baner 0,5 m2");
+    expect(descriptions[1]).toHaveTextContent("Baner 6 m2");
 
     // Each line carries its own quantity, rather than one summed m² figure.
     const quantities = screen.getAllByRole("spinbutton", {

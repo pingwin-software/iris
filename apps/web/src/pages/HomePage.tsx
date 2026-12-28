@@ -52,7 +52,7 @@ const CORE_FEATURES: Feature[] = [
   {
     scene: "orders",
     title: "Radni nalozi",
-    body: "Klijent, posao, materijal, rok i izvršilac na jednom mestu, uz štampani nalog za radionicu.",
+    body: "Klijent, posao, materijal, rok i izvršilac na jednom mestu, uz štampani nalog za radionicu, čiji raspored određujete sami.",
   },
   {
     scene: "clients",
