@@ -133,6 +133,14 @@ novo". `lib/whats-new.test.ts` checks ids, order, both languages and audiences.
   `components/ui/rich-text-input.tsx`. Render them with `RichText` or strip them (`stripRichText`, Go
   `internal/richtext`) on every surface that shows or matches such a field (catalog names, dashboard
   grouping, cost review, and e-invoice lines when they come); the TS and Go helpers are twins.
+- **Print layout** (D-031, editor still to come): `OrganizationSettings.printLayout` (`app_settings`
+  key `print_layout`, nullable) places the work order's blocks on a 12 x 24 grid; `null` prints the
+  built-in template untouched. The rules are twins (Go `internal/printlayout`, TS `lib/print-layout.ts`)
+  pinned by `iris-api/testdata/print_layout_cases.json`; both renderers emit the same block markup and
+  share the CSS between `/* print-grid:start */` and `/* print-grid:end */` (identical in
+  `work_order_pdf.go` and `main.css`, checked by `lib/print-grid-css.test.ts`). Saving a layout derives
+  `pdfSections.delivery|billing|shippingAddress|signatures` from its blocks. Change the print sheet in
+  both branches (built-in and grid) and on both sides.
 - **Sign-in is two-step:** `/login` asks for the organization slug and validates it
   via `GET /public/organizations/{slug}`; the device remembers it and goes to
   `/login/<slug>` (username + password, plus the org's admin-editable logo from
