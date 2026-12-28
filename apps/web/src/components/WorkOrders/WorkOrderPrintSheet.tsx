@@ -447,6 +447,8 @@ export function WorkOrderPrintSheet({
   const itemLinesRef = useRef<HTMLDivElement>(null);
   const finishingPanelRef = useRef<HTMLDivElement>(null);
   const finishingLinesRef = useRef<HTMLDivElement>(null);
+  const deliveryBoxRef = useRef<HTMLDivElement>(null);
+  const checkRowsRef = useRef<HTMLDivElement>(null);
   // The DORADA box: always in the delivery column (blank for a pen when the
   // order has no finishing note); as a row of the left stack only when filled.
   const finishingBox = (
@@ -471,6 +473,8 @@ export function WorkOrderPrintSheet({
     fitPanelFont(descPanelRef.current, descLinesRef.current);
     fitPanelFont(itemsPanelRef.current, itemLinesRef.current);
     fitPanelFont(finishingPanelRef.current, finishingLinesRef.current);
+    // A long checklist shrinks as a whole rather than squeezing its rows.
+    fitPanelFont(deliveryBoxRef.current, checkRowsRef.current);
     // After the panel-level vertical fit, shrink any numeric cell whose value is
     // too wide for its fixed column.
     fitCellWidths(itemLinesRef.current);
@@ -674,15 +678,17 @@ export function WorkOrderPrintSheet({
         </div>
 
         {pdfSections.delivery && (
-          <div className="work-order-print-delivery-box">
+          <div className="work-order-print-delivery-box" ref={deliveryBoxRef}>
             {parcels && <PrintParcelsBox parcels={parcels} />}
             {finishingBox}
-            {deliveryRows.map((row) => (
-              <div className="work-order-print-check-row" key={row.label}>
-                <span>{row.label}</span>
-                <PrintCheckBox checked={row.checked} />
-              </div>
-            ))}
+            <div className="work-order-print-check-rows" ref={checkRowsRef}>
+              {deliveryRows.map((row) => (
+                <div className="work-order-print-check-row" key={row.label}>
+                  <span>{row.label}</span>
+                  <PrintCheckBox checked={row.checked} />
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

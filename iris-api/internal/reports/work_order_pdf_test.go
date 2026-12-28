@@ -717,3 +717,22 @@ func TestRenderWorkOrderPDFLongItemListContinues(t *testing.T) {
 		t.Errorf("long order: expected a continuation page, got %d page(s)", got)
 	}
 }
+
+// The delivery checklist sits in a wrapper whose font size the fit script
+// shrinks, with row heights and check boxes sized in em, so a long list
+// compresses as a whole instead of squeezing multi-line labels out of their
+// rows.
+func TestRenderWorkOrderHTMLDeliveryChecklistShrinksToFit(t *testing.T) {
+	html, err := RenderWorkOrderHTML(domain.WorkOrder{ClientName: "Test"}, PrintContext{}, printSettings(domain.DefaultPDFSections(), "", domain.DefaultBillingDefaults()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<div class="work-order-print-check-rows">`,
+		`fit('.work-order-print-delivery-box', '.work-order-print-check-rows');`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("rendered sheet lacks %s", want)
+		}
+	}
+}

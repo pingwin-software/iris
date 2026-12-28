@@ -863,26 +863,36 @@ const htmlTemplateStr = `<!DOCTYPE html>
       overflow-wrap: anywhere;
     }
 
-    /* The delivery checklist keeps its right-hand column but its rows are pinned
-       to the bottom of the column, leaving the freed space at the top. */
+    /* The delivery checklist keeps its right-hand column; the DORADA box above
+       it takes the free height, which pins the rows to the bottom. Packing from
+       the top (no flex-end) keeps any overflow at the bottom edge, where the
+       fit script can measure it and shrink the list. */
     .work-order-print-delivery-box {
       display: flex;
       flex: 0 0 55mm;
       min-height: 0;
       min-width: 0;
       flex-direction: column;
-      justify-content: flex-end;
       border-left: 1px solid #000;
+    }
+
+    /* The checklist rows share one font size (set on this wrapper) and are sized
+       in em of it, so the fit script can shrink a long list as a whole. Rows keep
+       the height their label needs: a three-line label is never squeezed. */
+    .work-order-print-check-rows {
+      flex: 0 0 auto;
+      font-size: 15px;
     }
 
     .work-order-print-check-row {
       display: grid;
-      grid-template-columns: 1fr 10mm;
+      grid-template-columns: minmax(0, 1fr) 10mm;
       align-items: center;
-      min-height: 8.5mm;
+      width: 100%;
+      min-height: 2.15em;
       border-bottom: 1px solid #000;
-      padding-left: 2mm;
-      font-size: 15px;
+      padding: 0.15em 0 0.15em 2mm;
+      font-size: 1em;
       font-weight: 500;
       line-height: 1.05;
       overflow-wrap: anywhere;
@@ -892,11 +902,11 @@ const htmlTemplateStr = `<!DOCTYPE html>
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 6mm;
-      height: 6mm;
+      width: 1.15em;
+      height: 1.15em;
       margin: 0 auto;
       border: 1px solid #000;
-      font-size: 21px;
+      font-size: 1.4em;
       font-weight: 900;
       line-height: 1;
     }
@@ -1267,12 +1277,6 @@ const htmlTemplateStr = `<!DOCTYPE html>
       border-bottom: 0;
     }
 
-    .work-order-print-block .work-order-print-checkbox {
-      width: 1.15em;
-      height: 1.15em;
-      font-size: 1.4em;
-    }
-
     .work-order-print-block-note .work-order-print-block-content,
     .work-order-print-block-shippingAddress .work-order-print-block-content {
       font-size: 17px;
@@ -1429,12 +1433,14 @@ const htmlTemplateStr = `<!DOCTYPE html>
       <div class="work-order-print-delivery-box">
         {{if .Parcels}}{{template "parcels" .Parcels}}{{end}}
         {{template "finishing" .}}
+        <div class="work-order-print-check-rows">
         {{range .DeliveryRows}}
           <div class="work-order-print-check-row">
             <span>{{.Label}}</span>
             <span class="work-order-print-checkbox">{{if .Checked}}X{{end}}</span>
           </div>
         {{end}}
+        </div>
       </div>
       {{end}}
     </div>
@@ -1533,6 +1539,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
         fit('.work-order-print-job-description', '.work-order-print-description-lines');
         fit('.work-order-print-job-items', '.work-order-print-job-lines');
         fit('.work-order-print-finishing', '.work-order-print-finishing-lines');
+        fit('.work-order-print-delivery-box', '.work-order-print-check-rows');
       }
       splitItems();
       // Shrink any numeric stavke cell whose value is too wide for its fixed
