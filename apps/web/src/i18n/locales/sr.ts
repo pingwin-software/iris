@@ -188,10 +188,11 @@ export const sr = {
         back: 'Podešavanja',
         eyebrow: 'Podešavanja',
         title: 'Izgled naloga',
-        subtitle: 'Prevucite blok da ga premestite ili ga povucite za ivicu da mu promenite veličinu. Nalog se štampa onako kako ga ovde vidite.',
+        subtitle: 'Prevucite blok da ga premestite ili ga povucite za ivicu da mu promenite veličinu. Kad sačuvate raspored, nalog se štampa onako kako ga ovde vidite.',
         sheetLabel: 'List radnog naloga',
       },
       actions: {
+        retry: 'Pokušaj ponovo',
         undo: 'Poništi',
         redo: 'Ponovi',
         reset: 'Vrati na podrazumevano',
@@ -220,6 +221,8 @@ export const sr = {
         footnote: 'Provera važi za izabrani primer naloga i ne sprečava čuvanje.',
       },
       messages: {
+        loading: 'Učitavam raspored…',
+        loadError: 'Raspored nije učitan, pa ne može da se menja.',
         noRoom: 'Nema mesta za to. Smanjite ili isključite susedni blok, pa probajte ponovo.',
         noRoomToAdd: 'Nema mesta za blok „{{name}}”. Smanjite neki blok, pa probajte ponovo.',
         saved: 'Raspored naloga je sačuvan.',

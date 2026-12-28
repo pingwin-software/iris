@@ -58,13 +58,37 @@ function PrintLayoutPage(): React.JSX.Element {
   const { printLayout, pdfSections, setPrintLayout, setPdfSections } = useOrganization()
   const wide = useMediaQuery('(min-width: 1024px)')
 
+  // Opening the editor reads the settings afresh, and nothing can be changed
+  // until they are here: a draft started from stale or never-loaded settings
+  // would, once saved, replace a layout its author never saw.
+  const [load, setLoad] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  useEffect(() => {
+    let active = true
+    window.api
+      .getSettings()
+      .then((settings) => {
+        if (!active) return
+        setPrintLayout(settings.printLayout ?? null)
+        setPdfSections(settings.pdfSections)
+        setLoad('ready')
+      })
+      .catch(() => {
+        if (active) setLoad('failed')
+      })
+    return () => {
+      active = false
+    }
+  }, [loadAttempt, setPdfSections, setPrintLayout])
+  const ready = load === 'ready'
+
   const start = useMemo(
     () => editorStartLayout(printLayout, pdfSections),
     [printLayout, pdfSections],
   )
   const [history, setHistory] = useState(() => startHistory(start))
-  // The organization's settings can arrive after the page (a direct visit):
-  // an untouched draft follows them, an edited one is left alone.
+  // The draft follows the settings as they arrive (it cannot have been edited
+  // before that); once edited it is left alone.
   const [seenStart, setSeenStart] = useState(start)
   if (seenStart !== start) {
     setSeenStart(start)
@@ -265,13 +289,30 @@ function PrintLayoutPage(): React.JSX.Element {
     </div>
   )
 
-  const state = (
-    <span className="text-[12px] text-[color:var(--iris-ink-soft)]">
-      {printLayout
-        ? t('settings.printLayout.card.stateCustom')
-        : t('settings.printLayout.card.stateBuiltIn')}
-    </span>
-  )
+  const state =
+    load === 'failed' ? (
+      <span role="alert" className="flex flex-wrap items-center gap-2 text-[12px] font-medium text-red-700 dark:text-red-400">
+        {t('settings.printLayout.messages.loadError')}
+        <button
+          type="button"
+          className={TOOL_BUTTON}
+          onClick={() => {
+            setLoad('loading')
+            setLoadAttempt((attempt) => attempt + 1)
+          }}
+        >
+          {t('settings.printLayout.actions.retry')}
+        </button>
+      </span>
+    ) : (
+      <span className="text-[12px] text-[color:var(--iris-ink-soft)]">
+        {load === 'loading'
+          ? t('settings.printLayout.messages.loading')
+          : printLayout
+            ? t('settings.printLayout.card.stateCustom')
+            : t('settings.printLayout.card.stateBuiltIn')}
+      </span>
+    )
 
   if (!wide) {
     return (
@@ -282,8 +323,9 @@ function PrintLayoutPage(): React.JSX.Element {
             {t('settings.printLayout.narrow')}
           </p>
           {state}
+          {/* What prints today: the stored layout, or the built-in sheet. */}
           <PrintLayoutCanvas
-            layout={start}
+            layout={printLayout}
             order={order}
             customer={sampleParty?.customer ?? null}
             locations={sampleParty?.locations ?? []}
@@ -336,7 +378,7 @@ function PrintLayoutPage(): React.JSX.Element {
             type="button"
             className={TOOL_BUTTON}
             onClick={() => setConfirmReset(true)}
-            disabled={saving || (builtInDefault && !dirty)}
+            disabled={!ready || saving || (builtInDefault && !dirty)}
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {t('settings.printLayout.actions.reset')}
@@ -344,7 +386,7 @@ function PrintLayoutPage(): React.JSX.Element {
           <button
             type="button"
             onClick={() => void save()}
-            disabled={saving || !dirty}
+            disabled={!ready || saving || !dirty}
             className="iris-focusable iris-press inline-flex items-center justify-center gap-2 bg-foreground px-4 py-2 text-[12px] font-medium text-background hover:bg-foreground/90 disabled:opacity-50"
           >
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
@@ -372,7 +414,8 @@ function PrintLayoutPage(): React.JSX.Element {
                           type="button"
                           aria-label={t('settings.printLayout.tray.add', { name: blockName(id) })}
                           title={t('settings.printLayout.tray.add', { name: blockName(id) })}
-                          className="iris-focusable iris-press inline-flex h-7 w-7 items-center justify-center border border-border bg-background text-foreground hover:bg-foreground hover:text-background"
+                          disabled={!ready}
+                          className="iris-focusable iris-press inline-flex h-7 w-7 items-center justify-center border border-border bg-background text-foreground hover:bg-foreground hover:text-background disabled:opacity-40"
                           onClick={() => {
                             const next = addBlock(layout, id)
                             apply(
@@ -455,7 +498,7 @@ function PrintLayoutPage(): React.JSX.Element {
             order={order}
             customer={sampleParty?.customer ?? null}
             locations={sampleParty?.locations ?? []}
-            editable
+            editable={ready}
             selected={selected}
             onSelect={setSelected}
             onChange={apply}

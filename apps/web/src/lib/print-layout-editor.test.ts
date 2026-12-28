@@ -68,6 +68,79 @@ describe('moveBlock', () => {
     expect(JSON.stringify(full)).toBe(before)
   })
 
+  it('takes only what it covers from the blocks in its way', () => {
+    // Paketi dragged into the header: nothing but the date under it has to move.
+    const moved = valid(moveBlock(full, 'parcels', 8, 1))
+    expect(rect(moved, 'parcels')).toEqual([8, 1, 3, 5])
+    expect(rect(moved, 'client')).toEqual([0, 0, 8, 2])
+    expect(rect(moved, 'description')).toEqual([0, 2, 8, 3])
+    expect(rect(moved, 'items')).toEqual([0, 6, 9, 9])
+    // Dorada dropped on the first row of Stavke takes that row, not six of them.
+    const dropped = valid(moveBlock(full, 'finishing', 2, 2))
+    expect(rect(dropped, 'items')).toEqual([0, 6, 9, 9])
+    expect(rect(dropped, 'description')).toEqual([5, 2, 7, 3])
+  })
+
+  it('never crushes Stavke for a small move of another block', () => {
+    const itemsArea = 9 * 10
+    for (const block of full.blocks) {
+      if (block.id === 'items') continue
+      for (let dx = -3; dx <= 3; dx++) {
+        for (let dy = -3; dy <= 3; dy++) {
+          const next = moveBlock(full, block.id, block.x + dx, block.y + dy)
+          if (!next) continue
+          const items = next.blocks.find((b) => b.id === 'items')!
+          expect(
+            items.w * items.h,
+            `${block.id} by ${dx},${dy} leaves items ${items.w}x${items.h}`,
+          ).toBeGreaterThanOrEqual(itemsArea * 0.6)
+        }
+      }
+    }
+  })
+
+  it('swaps with a taller neighbor instead of refusing', () => {
+    // Dorada dragged down by its own height lands inside Način isporuke.
+    const moved = valid(moveBlock(full, 'finishing', 9, 14))
+    expect(rect(moved, 'finishing')).toEqual([9, 18, 3, 4])
+    expect(rect(moved, 'delivery')).toEqual([9, 10, 3, 8])
+  })
+
+  it('lets a block walk past its neighbor one cell at a time', () => {
+    let layout = full
+    for (let step = 0; step < 6; step++) {
+      const finishing = block(layout, 'finishing')!
+      if (finishing.y > block(layout, 'delivery')!.y) break
+      layout = valid(moveBlock(layout, 'finishing', finishing.x, finishing.y + 1))
+    }
+    expect(block(layout, 'finishing')!.y).toBeGreaterThan(block(layout, 'delivery')!.y)
+  })
+
+  it('moves a full-width block past the row of blocks above it', () => {
+    const moved = valid(moveBlock(full, 'description', 0, 1))
+    expect(rect(moved, 'description')).toEqual([0, 0, 12, 3])
+    expect(rect(moved, 'client')).toEqual([0, 3, 9, 2])
+    expect(rect(moved, 'issueDate')).toEqual([9, 3, 3, 1])
+    expect(rect(moved, 'completionDate')).toEqual([9, 4, 3, 1])
+  })
+
+  it('walks past a neighbor in one keyboard step, nobody changing size', () => {
+    const stepped = valid(moveBlock(full, 'finishing', 9, 11, { stepPast: true }))
+    expect(rect(stepped, 'finishing')).toEqual([9, 18, 3, 4])
+    expect(rect(stepped, 'delivery')).toEqual([9, 10, 3, 8])
+    // A drag by one cell only pushes the neighbor's edge.
+    const dragged = valid(moveBlock(full, 'finishing', 9, 11))
+    expect(rect(dragged, 'finishing')).toEqual([9, 11, 3, 4])
+    expect(rect(dragged, 'delivery')).toEqual([9, 15, 3, 7])
+  })
+
+  it('refuses when what is in the way can neither shrink nor go anywhere', () => {
+    // Vrsta dokumenta is as wide as its column; the column beside it is at its
+    // narrowest and has no free place of its size.
+    expect(moveBlock(full, 'billing', 1, 15)).toBeNull()
+    expect(moveBlock(full, 'shippingAddress', 5, 18)).toBeNull()
+  })
+
   it('returns null for a block that is not on the sheet', () => {
     expect(moveBlock(valid(removeBlock(full, 'signature')), 'signature', 0, 0)).toBeNull()
   })

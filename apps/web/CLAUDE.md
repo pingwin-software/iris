@@ -95,8 +95,11 @@ vars and must not be committed.
   (`pages/PrintLayoutPage.tsx`, admins, desktop; card `settings/PrintLayoutSettings.tsx` replaced the PDF
   sections list). `components/print-layout/PrintLayoutCanvas.tsx` shows the real sheet scaled, under
   handles on the same grid; every change comes from the pure engine `lib/print-layout-editor.ts`
-  (move / resize / remove / add return a valid layout or `null`; displaced blocks are relocated or
-  trimmed; undo history), samples from `lib/print-layout-samples.ts`. A new block needs a spec (both
+  (move / resize / remove / add return a valid layout or `null`; a moved block trades places with what
+  it got past the middle of, otherwise blocks in the way keep what is not covered, and only what cannot
+  be trimmed is relocated, never under half its size; keyboard steps trade at once (`stepPast`); undo
+  history). The page reads `GET /settings` itself and stays read-only until it has them; handles render
+  in spec order so a dragged one never moves in the DOM (it would lose pointer capture), samples from `lib/print-layout-samples.ts`. A new block needs a spec (both
   twins), a `block-<id>` template on both sides, a name under `settings.printLayout.blocks` and, if
   optional data can go missing, a line in `unprintedBlocks`.
 - **Landing page** (`/home`, public, outside the auth gate next to the public tracking route):

@@ -5,6 +5,7 @@ import { WorkOrderPrintSheet } from '@/components/WorkOrders/WorkOrderPrintSheet
 import {
   PRINT_LAYOUT_COLUMNS,
   PRINT_LAYOUT_ROWS,
+  PRINT_LAYOUT_SPECS,
   printBlockStyle,
   printLayoutSpec,
 } from '@/lib/print-layout'
@@ -90,7 +91,8 @@ export function PrintLayoutCanvas({
   onChange,
   onMeasure,
 }: {
-  layout: PrintLayout
+  /** `null` shows the built-in sheet (read-only views of an organization without a layout). */
+  layout: PrintLayout | null
   order: WorkOrder
   /** The registry client and its locations, for the client block. */
   customer?: Customer | null
@@ -117,6 +119,11 @@ export function PrintLayoutCanvas({
   const [dragging, setDragging] = useState<PrintLayoutBlockId | null>(null)
 
   const shown = preview ?? layout
+  // Handles keep one order whatever the layout's: a handle whose DOM node moved
+  // mid-drag would lose the pointer it captured.
+  const handles = shown
+    ? PRINT_LAYOUT_SPECS.flatMap((spec) => shown.blocks.filter((block) => block.id === spec.id))
+    : []
 
   // Fit the sheet to the free width (and roughly to the window height, so most
   // drags need no scrolling), never below a still-readable scale.
@@ -224,7 +231,13 @@ export function PrintLayoutCanvas({
 
   const moveDrag = (event: React.PointerEvent<HTMLElement>): void => {
     const drag = dragRef.current
-    if (!drag || drag.pointerId !== event.pointerId) return
+    if (!layout || !drag || drag.pointerId !== event.pointerId) return
+    // A move with no button down means the release was missed: nothing the
+    // pointer does from here on is a drag.
+    if (event.buttons === 0) {
+      endDrag()
+      return
+    }
     const dx = cellDelta(event.clientX - drag.startX, drag.cellWidth)
     const dy = cellDelta(event.clientY - drag.startY, drag.cellHeight)
     if (dx === 0 && dy === 0) {
@@ -254,8 +267,14 @@ export function PrintLayoutCanvas({
     else if (wasRefused) onChange(null)
   }
 
+  // The browser took the pointer away without a release (the handle left the
+  // page, another capture): the drag is over and nothing is applied.
+  const loseDrag = (event: React.PointerEvent<HTMLElement>): void => {
+    if (dragRef.current?.pointerId === event.pointerId) endDrag()
+  }
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>, block: PrintLayoutBlock): void => {
-    if (event.target !== event.currentTarget) return
+    if (!layout || event.target !== event.currentTarget) return
     if (event.key === 'Delete' || event.key === 'Backspace') {
       const next = removeBlock(layout, block.id)
       if (next) {
@@ -277,7 +296,7 @@ export function PrintLayoutCanvas({
     onChange(
       event.shiftKey
         ? resizeBlock(layout, block.id, { ...block, w: block.w + dx, h: block.h + dy })
-        : moveBlock(layout, block.id, block.x + dx, block.y + dy),
+        : moveBlock(layout, block.id, block.x + dx, block.y + dy, { stepPast: true }),
     )
   }
 
@@ -307,7 +326,7 @@ export function PrintLayoutCanvas({
             layout={shown}
             screen
           />
-          {editable && (
+          {editable && layout && (
             <div
               ref={overlayRef}
               className="absolute box-border grid"
@@ -322,7 +341,7 @@ export function PrintLayoutCanvas({
                 gridTemplateRows: `repeat(${PRINT_LAYOUT_ROWS}, minmax(0, 1fr))`,
               }}
             >
-              {shown.blocks.map((block) => {
+              {handles.map((block) => {
                 const name = t(`settings.printLayout.blocks.${block.id}`)
                 const required = printLayoutSpec(block.id)?.required ?? true
                 const active = selected === block.id || dragging === block.id
@@ -345,6 +364,7 @@ export function PrintLayoutCanvas({
                     onPointerMove={moveDrag}
                     onPointerUp={finishDrag}
                     onPointerCancel={endDrag}
+                    onLostPointerCapture={loseDrag}
                     onFocus={() => onSelect(block.id)}
                     onKeyDown={(event) => onKeyDown(event, block)}
                   >
@@ -397,6 +417,7 @@ export function PrintLayoutCanvas({
                         onPointerMove={moveDrag}
                         onPointerUp={finishDrag}
                         onPointerCancel={endDrag}
+                        onLostPointerCapture={loseDrag}
                       />
                     ))}
                   </div>

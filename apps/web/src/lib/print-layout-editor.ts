@@ -4,9 +4,18 @@
  * or `null` when the change is impossible. Nothing is mutated.
  *
  * The default layout covers the whole sheet, so a block can only move or grow
- * if what it lands on gives way. Displaced blocks are settled one by one:
- * moved into free space (which includes the space the moved block left),
- * trimmed on the side that was run over, or moved at a smaller size.
+ * if what it lands on gives way. In order of preference:
+ *
+ * 1. the target cells are free: the block just goes there;
+ * 2. a moved block that got past the middle of what lay in its direction
+ *    trades places with it (everything between slides into the space it left),
+ *    nobody changing size;
+ * 3. every block in the way keeps the largest part of itself that is not
+ *    covered (it loses only what was run over);
+ * 4. the trade of step 2 before the middle, when step 3 would squeeze a block
+ *    under its minimum and the trade lands the block near where it was put;
+ * 5. blocks that cannot be trimmed move to the nearest free spot, at their
+ *    size or down to half of it.
  */
 import {
   PRINT_LAYOUT_COLUMNS,
@@ -78,9 +87,11 @@ function sizesDownFrom(max: { w: number; h: number }, spec: PrintLayoutSpec): Ar
   return sizes.sort((a, b) => b.w * b.h - a.w * a.h || b.w - a.w)
 }
 
+/** The nearest free spot at a smaller size, never under half the block's area. */
 function relocateSmaller(block: GridRect, spec: PrintLayoutSpec, settled: GridRect[]): GridRect | null {
   for (const size of sizesDownFrom(block, spec)) {
     if (size.w === block.w && size.h === block.h) continue
+    if (size.w * size.h * 2 < block.w * block.h) break
     const spot = nearestSpot(block, size.w, size.h, settled)
     if (spot) return spot
   }
@@ -88,52 +99,172 @@ function relocateSmaller(block: GridRect, spec: PrintLayoutSpec, settled: GridRe
 }
 
 /**
- * Cuts the run-over strip off the side of `block` that `over` came in from,
- * keeping the block at or above its minimum; of the possible cuts, the one
- * that leaves the most.
+ * What is left of `block` once `over` lies on it: the largest of the four
+ * strips beside the covered cells (above, below, left, right) that is still at
+ * or above the block's minimum. `null` when none is.
  */
-function trim(block: GridRect, over: GridRect, spec: PrintLayoutSpec, settled: GridRect[]): GridRect | null {
+function trim(block: GridRect, over: GridRect, spec: PrintLayoutSpec): GridRect | null {
   const left = Math.max(block.x, over.x)
   const top = Math.max(block.y, over.y)
   const right = Math.min(block.x + block.w, over.x + over.w)
   const bottom = Math.min(block.y + block.h, over.y + over.h)
-  const cuts: GridRect[] = []
-  if (top === block.y) cuts.push({ ...block, y: bottom, h: block.y + block.h - bottom })
-  if (bottom === block.y + block.h) cuts.push({ ...block, h: top - block.y })
-  if (left === block.x) cuts.push({ ...block, x: right, w: block.x + block.w - right })
-  if (right === block.x + block.w) cuts.push({ ...block, w: left - block.x })
+  const strips: GridRect[] = [
+    { ...block, h: top - block.y },
+    { ...block, y: bottom, h: block.y + block.h - bottom },
+    { ...block, w: left - block.x },
+    { ...block, x: right, w: block.x + block.w - right },
+  ]
   let best: GridRect | null = null
-  for (const cut of cuts) {
-    if (cut.w < spec.minW || cut.h < spec.minH || !isFree(cut, settled)) continue
-    if (!best || cut.w * cut.h > best.w * best.h) best = cut
+  for (const strip of strips) {
+    if (strip.w < spec.minW || strip.h < spec.minH) continue
+    if (!best || strip.w * strip.h > best.w * best.h) best = strip
   }
   return best
 }
 
-/** Puts `id` at `rect` and settles every block that is now in its way. */
-function place(layout: PrintLayout, id: PrintLayoutBlockId, rect: GridRect, mode: Mode): PrintLayout | null {
-  const others = normalizePrintLayout(layout).blocks.filter((block) => block.id !== id)
+function transposed<T extends GridRect>(rect: T): T {
+  return { ...rect, x: rect.y, y: rect.x, w: rect.h, h: rect.w }
+}
+
+interface Trade {
+  /** Whether the moved block got past the middle of what it trades with. */
+  past: boolean
+  /** Whether it lands within its own length of where it was asked to go. */
+  near: boolean
+  blocks: PrintLayoutBlock[]
+}
+
+/**
+ * The moved block trading places, up or down, with what lies in its way:
+ * those blocks (and any between them and where it started) slide by its
+ * height into the space it left, and it lands on their far side. `null` when
+ * something in the way is not wholly on that side, or the slide has no room.
+ */
+function tradeVertically(
+  others: PrintLayoutBlock[],
+  self: PrintLayoutBlock,
+  to: GridRect,
+  columns: number,
+  rows: number,
+): Trade | null {
+  if (to.y === self.y) return null
+  const down = to.y > self.y
+  const beyond = (block: GridRect): boolean =>
+    down ? block.y >= self.y + self.h : block.y + block.h <= self.y
+  const span = (blocks: GridRect[]): { low: number; high: number } => ({
+    low: Math.min(...blocks.map((block) => block.y)),
+    high: Math.max(...blocks.map((block) => block.y + block.h)),
+  })
+  let group = others.filter((block) => overlaps(block, to))
+  if (group.length === 0) return null
+  // Everything between where the block started and the far side of what it
+  // hit, in the columns it lands in, has to slide with it.
+  for (;;) {
+    if (!group.every(beyond)) return null
+    const reach = span(group)
+    const lane: GridRect = down
+      ? { x: to.x, y: self.y + self.h, w: to.w, h: reach.high - (self.y + self.h) }
+      : { x: to.x, y: reach.low, w: to.w, h: self.y - reach.low }
+    const next = others.filter((block) => overlaps(block, lane))
+    if (next.length === group.length) break
+    group = next
+  }
+  const { low, high } = span(group)
+  const ids = new Set(group.map((block) => block.id))
+  const blocks: PrintLayoutBlock[] = [
+    { id: self.id, x: to.x, y: down ? high - self.h : low, w: self.w, h: self.h },
+    ...others.map((block) =>
+      ids.has(block.id) ? { ...block, y: block.y + (down ? -self.h : self.h) } : block,
+    ),
+  ]
+  const fits = blocks.every(
+    (block, index) =>
+      block.x >= 0 &&
+      block.y >= 0 &&
+      block.x + block.w <= columns &&
+      block.y + block.h <= rows &&
+      blocks.every((other, at) => at <= index || !overlaps(block, other)),
+  )
+  if (!fits) return null
+  const middle = (low + high) / 2
+  return {
+    past: down ? to.y + to.h >= middle : to.y <= middle,
+    near: Math.abs(blocks[0].y - to.y) <= self.h,
+    blocks,
+  }
+}
+
+/** The trades a move allows, along the axis it moved furthest first. */
+function trades(others: PrintLayoutBlock[], self: PrintLayoutBlock, to: GridRect): Trade[] {
+  const vertical = tradeVertically(others, self, to, PRINT_LAYOUT_COLUMNS, PRINT_LAYOUT_ROWS)
+  const sideways = tradeVertically(
+    others.map(transposed),
+    transposed(self),
+    transposed(to),
+    PRINT_LAYOUT_ROWS,
+    PRINT_LAYOUT_COLUMNS,
+  )
+  const horizontal = sideways && { ...sideways, blocks: sideways.blocks.map(transposed) }
+  const ordered =
+    Math.abs(to.y - self.y) >= Math.abs(to.x - self.x) ? [vertical, horizontal] : [horizontal, vertical]
+  return ordered.filter((trade): trade is Trade => trade !== null)
+}
+
+function built(blocks: PrintLayoutBlock[]): PrintLayout {
+  return normalizePrintLayout({
+    version: PRINT_LAYOUT_VERSION,
+    blocks: blocks.map(({ id, x, y, w, h }) => ({ id, x, y, w, h })),
+  })
+}
+
+/**
+ * Puts `id` at `rect` and settles every block that is now in its way, in the
+ * order of preference at the top of this file. `eager` trades places as soon
+ * as the block touches a neighbor (keyboard steps, which have no "halfway").
+ */
+function place(
+  layout: PrintLayout,
+  id: PrintLayoutBlockId,
+  rect: GridRect,
+  mode: Mode,
+  eager = false,
+): PrintLayout | null {
+  const all = normalizePrintLayout(layout).blocks
+  const self = all.find((block) => block.id === id)
+  const others = all.filter((block) => block.id !== id)
   const kept = others.filter((block) => !overlaps(block, rect))
   const displaced = others.filter((block) => overlaps(block, rect))
-  const settled: GridRect[] = [rect, ...kept]
-  const blocks: PrintLayoutBlock[] = [{ id, ...rect }, ...kept]
+  const moved: PrintLayoutBlock = { id, ...rect }
+  if (displaced.length === 0) return built([moved, ...kept])
+
+  const possible = mode === 'move' && self ? trades(others, self, rect) : []
+  const ready = possible.find((trade) => eager || trade.past)
+  if (ready) return built(ready.blocks)
+
+  const trimmed: PrintLayoutBlock[] = []
+  const stuck: PrintLayoutBlock[] = []
   for (const block of displaced) {
     const spec = printLayoutSpec(block.id)
     if (!spec) return null
-    const sameSize = (): GridRect | null => nearestSpot(block, block.w, block.h, settled)
-    const trimmed = (): GridRect | null => trim(block, rect, spec, settled)
-    const smaller = (): GridRect | null => relocateSmaller(block, spec, settled)
-    const attempts = mode === 'move' ? [sameSize, trimmed, smaller] : [trimmed, sameSize, smaller]
-    let spot: GridRect | null = null
-    for (const attempt of attempts) {
-      spot = attempt()
-      if (spot) break
-    }
-    if (!spot) return null
-    settled.push(spot)
-    blocks.push({ id: block.id, x: spot.x, y: spot.y, w: spot.w, h: spot.h })
+    const rest = trim(block, rect, spec)
+    if (rest) trimmed.push({ ...rest, id: block.id })
+    else stuck.push(block)
   }
-  return normalizePrintLayout({ version: PRINT_LAYOUT_VERSION, blocks })
+  if (stuck.length === 0) return built([moved, ...kept, ...trimmed])
+  const close = possible.find((trade) => trade.near)
+  if (close) return built(close.blocks)
+
+  // What cannot be trimmed moves, the largest first (it is the hardest to seat).
+  const blocks: PrintLayoutBlock[] = [moved, ...kept, ...trimmed]
+  for (const block of [...stuck].sort((a, b) => b.w * b.h - a.w * a.h)) {
+    const spec = printLayoutSpec(block.id)
+    if (!spec) return null
+    const spot =
+      nearestSpot(block, block.w, block.h, blocks) ?? relocateSmaller(block, spec, blocks)
+    if (!spot) return null
+    blocks.push({ ...spot, id: block.id })
+  }
+  return built(blocks)
 }
 
 function find(layout: PrintLayout, id: PrintLayoutBlockId): PrintLayoutBlock | undefined {
@@ -143,12 +274,16 @@ function find(layout: PrintLayout, id: PrintLayoutBlockId): PrintLayoutBlock | u
 /**
  * Moves a block so its top-left cell is at (x, y), clamped into the sheet.
  * `null` when the block is not on the sheet or nothing can make room.
+ * With `stepPast` (a keyboard step) a block that runs into a neighbor trades
+ * places with it at once when it can, so walking a block never wears the
+ * neighbor down a cell at a time.
  */
 export function moveBlock(
   layout: PrintLayout,
   id: PrintLayoutBlockId,
   x: number,
   y: number,
+  options: { stepPast?: boolean } = {},
 ): PrintLayout | null {
   const block = find(layout, id)
   if (!block) return null
@@ -158,7 +293,7 @@ export function moveBlock(
     w: block.w,
     h: block.h,
   }
-  return place(layout, id, rect, 'move')
+  return place(layout, id, rect, 'move', options.stepPast === true)
 }
 
 /**

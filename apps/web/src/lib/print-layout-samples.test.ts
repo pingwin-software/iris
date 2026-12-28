@@ -90,6 +90,10 @@ describe('sample orders for the layout editor', () => {
       'parcels',
       'signature',
     ])
+    // The sheet prints who did the job, not who issued the order.
+    expect(
+      unprintedBlocks(without('signature'), { ...sample, executedBy: null, issuedBy: 'admin' }),
+    ).toEqual([])
     // Nothing to lose on an order that has none of it.
     expect(
       unprintedBlocks(

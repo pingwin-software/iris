@@ -29,16 +29,11 @@ const stored: { printLayout: PrintLayout | null; pdfSections: PDFSections } = {
   pdfSections: DEFAULT_PDF_SECTIONS,
 }
 
-function Harness({
-  printLayout = null,
-  pdfSections = DEFAULT_PDF_SECTIONS,
-}: {
-  printLayout?: PrintLayout | null
-  pdfSections?: PDFSections
-}): React.JSX.Element {
+function Harness(): React.JSX.Element {
   const defaults = useContext(OrganizationContext)
-  const [layout, setLayout] = useState(printLayout)
-  const [sections, setSections] = useState(pdfSections)
+  // The page reads the settings itself; the app's copy starts out as defaults.
+  const [layout, setLayout] = useState<PrintLayout | null>(null)
+  const [sections, setSections] = useState(DEFAULT_PDF_SECTIONS)
   useEffect(() => {
     stored.printLayout = layout
     stored.pdfSections = sections
@@ -75,9 +70,11 @@ function stubScreen(wide: boolean): void {
 
 let api: Window['api']
 
-beforeEach(() => {
+beforeEach(async () => {
   api = createFixtureApi()
   vi.stubGlobal('api', api)
+  // The fixture store outlives one API object: start every test from the built-in sheet.
+  await api.updateSettings({ printLayout: null, pdfSections: DEFAULT_PDF_SECTIONS })
   stubScreen(true)
 })
 
@@ -85,6 +82,17 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
+
+/** Stores the given settings for the organization, opens the editor and waits until it can be used. */
+async function open(
+  settings: { printLayout?: PrintLayout; pdfSections?: PDFSections } = {},
+): Promise<ReturnType<typeof render>> {
+  if (settings.pdfSections) await api.updateSettings({ pdfSections: settings.pdfSections })
+  if (settings.printLayout) await api.updateSettings({ printLayout: settings.printLayout })
+  const view = render(<Harness />)
+  await screen.findByRole('group', { name: names.client })
+  return view
+}
 
 const handle = (id: PrintLayoutBlockId): HTMLElement =>
   screen.getByRole('group', { name: names[id] })
@@ -96,7 +104,7 @@ const button = (name: string): HTMLElement => screen.getByRole('button', { name 
 
 describe('PrintLayoutPage', () => {
   it('shows a handle for every block of the default layout and the sheet behind them', async () => {
-    const { container } = render(<Harness />)
+    const { container } = await open()
     for (const block of defaultPrintLayout().blocks) {
       expect(handle(block.id)).toBeInTheDocument()
     }
@@ -107,14 +115,14 @@ describe('PrintLayoutPage', () => {
     await waitFor(() => expect(screen.getByText(text.tray.empty)).toBeInTheDocument())
   })
 
-  it('opens with the blocks of switched-off sections in the tray', () => {
-    render(<Harness pdfSections={{ ...DEFAULT_PDF_SECTIONS, signatures: false }} />)
+  it('opens with the blocks of switched-off sections in the tray', async () => {
+    await open({ pdfSections: { ...DEFAULT_PDF_SECTIONS, signatures: false } })
     expect(screen.queryByRole('group', { name: names.signature })).not.toBeInTheDocument()
     expect(button(addLabel('signature'))).toBeInTheDocument()
   })
 
-  it('switches an optional block off and back on, and never offers that for a required one', () => {
-    render(<Harness />)
+  it('switches an optional block off and back on, and never offers that for a required one', async () => {
+    await open()
     expect(within(handle('client')).queryByRole('button')).not.toBeInTheDocument()
     fireEvent.click(button(removeLabel('signature')))
     expect(screen.queryByRole('group', { name: names.signature })).not.toBeInTheDocument()
@@ -122,8 +130,8 @@ describe('PrintLayoutPage', () => {
     expect(placement('signature')).toBe('1 / span 12 | 23 / span 2')
   })
 
-  it('says so when a block has nowhere to go, and leaves the layout alone', () => {
-    render(<Harness />)
+  it('says so when a block has nowhere to go, and leaves the layout alone', async () => {
+    await open()
     const before = placement('signature')
     fireEvent.keyDown(handle('signature'), { key: 'ArrowDown' })
     expect(placement('signature')).toBe(before)
@@ -131,8 +139,8 @@ describe('PrintLayoutPage', () => {
     expect(button(text.actions.save)).toBeDisabled()
   })
 
-  it('moves and resizes with the keyboard, and undoes and redoes', () => {
-    render(<Harness />)
+  it('moves and resizes with the keyboard, and undoes and redoes', async () => {
+    await open()
     fireEvent.click(button(removeLabel('signature')))
     fireEvent.keyDown(handle('note'), { key: 'ArrowDown' })
     expect(placement('note')).toBe('1 / span 4 | 20 / span 4')
@@ -155,7 +163,7 @@ describe('PrintLayoutPage', () => {
   it('warns that data of a switched-off block will not print', async () => {
     // No orders yet: the built-in sample, which has a Dorada text.
     vi.spyOn(api, 'getWorkOrders').mockResolvedValue({ items: [], total: 0 })
-    render(<Harness />)
+    await open()
     await waitFor(() => expect(screen.getByText(text.warnings.none)).toBeInTheDocument())
     fireEvent.click(button(removeLabel('finishing')))
     expect(
@@ -168,7 +176,7 @@ describe('PrintLayoutPage', () => {
 
   it('saves the draft, updates the organization and stops being dirty', async () => {
     const update = vi.spyOn(api, 'updateSettings')
-    render(<Harness />)
+    await open()
     fireEvent.click(button(removeLabel('signature')))
     fireEvent.click(button(text.actions.save))
     await waitFor(() => expect(stored.printLayout).not.toBeNull())
@@ -183,7 +191,7 @@ describe('PrintLayoutPage', () => {
   it('keeps the draft and the organization as they were when saving fails', async () => {
     vi.spyOn(api, 'updateSettings').mockRejectedValue(new Error('Blokovi u rasporedu naloga se preklapaju.'))
     const { toast } = await import('sonner')
-    render(<Harness />)
+    await open()
     fireEvent.click(button(removeLabel('signature')))
     fireEvent.click(button(text.actions.save))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
@@ -194,10 +202,11 @@ describe('PrintLayoutPage', () => {
   })
 
   it('asks before going back to the built-in sheet, then clears the stored layout', async () => {
-    const layout = defaultPrintLayout()
-    await api.updateSettings({ printLayout: layout })
+    await open({ printLayout: defaultPrintLayout() })
+    // The app's copy was stale (no layout); opening the editor refreshed it.
+    expect(screen.getByText(text.card.stateCustom)).toBeInTheDocument()
+    expect(stored.printLayout).not.toBeNull()
     const update = vi.spyOn(api, 'updateSettings')
-    render(<Harness printLayout={layout} />)
     fireEvent.click(button(text.actions.reset))
     expect(update).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: text.resetDialog.confirm }))
@@ -209,8 +218,8 @@ describe('PrintLayoutPage', () => {
   })
 
   it('brings back every block when resetting an organization with sections switched off', async () => {
+    await open({ pdfSections: { ...DEFAULT_PDF_SECTIONS, signatures: false } })
     const update = vi.spyOn(api, 'updateSettings')
-    render(<Harness pdfSections={{ ...DEFAULT_PDF_SECTIONS, signatures: false }} />)
     fireEvent.click(button(text.actions.reset))
     fireEvent.click(await screen.findByRole('button', { name: text.resetDialog.confirm }))
     await waitFor(() => expect(handle('signature')).toBeInTheDocument())
@@ -218,17 +227,36 @@ describe('PrintLayoutPage', () => {
     expect(stored.pdfSections.signatures).toBe(true)
   })
 
-  it('has nothing to reset while the built-in sheet is in use and nothing changed', () => {
-    render(<Harness />)
+  it('has nothing to reset while the built-in sheet is in use and nothing changed', async () => {
+    await open()
     expect(button(text.actions.reset)).toBeDisabled()
   })
 
-  it('only shows the sheet on a narrow screen', () => {
+  it('cannot be edited or saved until the settings are loaded, and offers to try again', async () => {
+    const load = vi.spyOn(api, 'getSettings').mockRejectedValue(new Error('offline'))
+    render(<Harness />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(text.messages.loadError)
+    // Nothing to grab: a draft made from the defaults could replace a real layout.
+    expect(screen.queryByRole('group', { name: names.client })).not.toBeInTheDocument()
+    expect(button(text.actions.save)).toBeDisabled()
+    expect(button(text.actions.reset)).toBeDisabled()
+
+    load.mockRestore()
+    await api.updateSettings({ pdfSections: { ...DEFAULT_PDF_SECTIONS, signatures: false } })
+    fireEvent.click(button(text.actions.retry))
+    await screen.findByRole('group', { name: names.client })
+    expect(button(addLabel('signature'))).toBeInTheDocument()
+  })
+
+  it('only shows what prints today on a narrow screen', async () => {
     stubScreen(false)
     const { container } = render(<Harness />)
     expect(screen.getByText(text.narrow)).toBeInTheDocument()
+    await screen.findByText(text.card.stateBuiltIn)
     expect(screen.queryByRole('group', { name: names.client })).not.toBeInTheDocument()
-    expect(container.querySelector('.work-order-print-sheet-screen')).not.toBeNull()
     expect(screen.queryByRole('button', { name: text.actions.save })).not.toBeInTheDocument()
+    // No layout stored: the built-in sheet, not the grid the editor would start from.
+    expect(container.querySelector('.work-order-print-sheet-screen')).not.toBeNull()
+    expect(container.querySelector('.work-order-print-grid')).toBeNull()
   })
 })

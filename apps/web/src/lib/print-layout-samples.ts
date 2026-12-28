@@ -148,7 +148,8 @@ export function unprintedBlocks(layout: PrintLayout, order: WorkOrder): PrintLay
       shipping.drivesOut ||
       shipping.waitForPayment,
     shippingAddress: Boolean(shipping.shippingAddress?.trim()),
-    signature: Boolean(order.executedBy?.trim() || order.issuedBy?.trim()),
+    // The sheet prints only who did the job; who issued the order is not on it.
+    signature: Boolean(order.executedBy?.trim()),
   }
   const onSheet = new Set(layout.blocks.map((block) => block.id))
   return (Object.keys(has) as PrintLayoutBlockId[]).filter((id) => has[id] && !onSheet.has(id))

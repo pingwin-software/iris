@@ -189,10 +189,11 @@ export const en: typeof sr = {
         back: 'Settings',
         eyebrow: 'Settings',
         title: 'Work order layout',
-        subtitle: 'Drag a block to move it, or drag its edge to resize it. The work order prints the way you see it here.',
+        subtitle: 'Drag a block to move it, or drag its edge to resize it. Once you save the layout, the work order prints the way you see it here.',
         sheetLabel: 'Work order sheet',
       },
       actions: {
+        retry: 'Try again',
         undo: 'Undo',
         redo: 'Redo',
         reset: 'Back to default',
@@ -221,6 +222,8 @@ export const en: typeof sr = {
         footnote: 'The check applies to the chosen sample order and never blocks saving.',
       },
       messages: {
+        loading: 'Loading the layout…',
+        loadError: 'The layout could not be loaded, so it cannot be changed.',
         noRoom: 'There is no room for that. Shrink or switch off a neighboring block and try again.',
         noRoomToAdd: 'There is no room for "{{name}}". Shrink a block and try again.',
         saved: 'The work order layout was saved.',
