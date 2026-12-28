@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
   BillingDocumentType,
@@ -467,6 +468,9 @@ export function WorkOrderPrintSheet({
   const deliveryBoxRef = useRef<HTMLDivElement>(null);
   const checkRowsRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  // Blocks of the organization's layout whose content does not fit even at
+  // the smallest font; they print in full on a continuation page.
+  const [overflowing, setOverflowing] = useState<readonly string[]>([]);
   // The DORADA box: always in the delivery column (blank for a pen when the
   // order has no finishing note); as a row of the left stack only when filled.
   const finishingBox = (
@@ -491,13 +495,26 @@ export function WorkOrderPrintSheet({
     if (gridRef.current) {
       // An organization's own layout: every block shrinks its marked content to
       // its fixed box. Mirrors the grid branch of the PDF template's script.
+      const cut: string[] = [];
       gridRef.current
         .querySelectorAll<HTMLElement>(":scope > .work-order-print-block")
         .forEach((block) => {
           fitPanelFont(block, block.querySelector<HTMLElement>("[data-print-fit]"));
+          // Only a block with a marker can continue: Stavke and single values
+          // do not (the PDF template moves Stavke rows; this sheet cuts them).
+          const continues =
+            block.querySelector(":scope > .work-order-print-more") !== null &&
+            block.scrollHeight > block.clientHeight;
+          block.toggleAttribute("data-overflow", continues);
+          if (continues && block.dataset.block) cut.push(block.dataset.block);
         });
       fitCellWidths(
         gridRef.current.querySelector<HTMLElement>(".work-order-print-job-lines"),
+      );
+      setOverflowing((current) =>
+        current.length === cut.length && current.every((id, index) => id === cut[index])
+          ? current
+          : cut,
       );
       return;
     }
@@ -519,8 +536,11 @@ export function WorkOrderPrintSheet({
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
     const printMedia = window.matchMedia("print");
-    printMedia.addEventListener("change", fitSheet);
-    return () => printMedia.removeEventListener("change", fitSheet);
+    // The continuation page has to be in the document before the browser
+    // lays the pages out, so its render cannot wait for the next tick.
+    const fitNow = (): void => flushSync(fitSheet);
+    printMedia.addEventListener("change", fitNow);
+    return () => printMedia.removeEventListener("change", fitNow);
   }, [fitSheet]);
   const title = (
     <h1 className="work-order-print-title">
@@ -704,28 +724,81 @@ export function WorkOrderPrintSheet({
         </div>
       ),
     };
+    // The heading each block gets on the continuation page; a block without
+    // one (Stavke, dates, the signature) never continues from this sheet.
+    const continuationTitle: Partial<Record<PrintLayoutBlockId, string>> = {
+      client: t("workOrders.print.client"),
+      description: t("workOrders.print.jobDescription"),
+      billing: t("workOrders.print.continuation.billing"),
+      finishing: t("workOrders.print.finishing"),
+      parcels: t("workOrders.print.parcels"),
+      delivery: t("workOrders.print.continuation.delivery"),
+      note: t("workOrders.print.note"),
+      shippingAddress: t("workOrders.print.continuation.shippingAddress"),
+    };
+    // The editor's preview is one page; everywhere else the sheet is printed.
+    const continued = screen
+      ? []
+      : layout.blocks.filter((block) => overflowing.includes(block.id));
     return (
-      <section
-        aria-label={t("workOrders.print.ariaLabel", { order: order.orderNumber })}
-        className={cn(
-          "work-order-print-sheet work-order-print-sheet-grid",
-          screen && "work-order-print-sheet-screen",
-        )}
-      >
-        {title}
-        <div className="work-order-print-grid" ref={gridRef}>
-          {layout.blocks.map((block) => (
-            <div
-              key={block.id}
-              className={`work-order-print-block work-order-print-block-${block.id}`}
-              data-block={block.id}
-              style={printBlockStyle(block)}
-            >
-              {blockContent[block.id]}
+      <>
+        <section
+          aria-label={t("workOrders.print.ariaLabel", { order: order.orderNumber })}
+          className={cn(
+            "work-order-print-sheet work-order-print-sheet-grid",
+            screen && "work-order-print-sheet-screen",
+          )}
+        >
+          {title}
+          <div className="work-order-print-grid" ref={gridRef}>
+            {layout.blocks.map((block) => (
+              <div
+                key={block.id}
+                className={`work-order-print-block work-order-print-block-${block.id}`}
+                data-block={block.id}
+                style={printBlockStyle(block)}
+              >
+                {blockContent[block.id]}
+                {continuationTitle[block.id] && (
+                  <div
+                    className="work-order-print-more work-order-print-more-overlay"
+                    aria-hidden="true"
+                  >
+                    {t("workOrders.print.continuation.more")}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+        {continued.length > 0 && (
+          <section className="work-order-print-continuation">
+            <div className="work-order-print-continuation-title">
+              <span>
+                {t("workOrders.print.title")} {order.orderNumber}
+              </span>
+              <span>{t("workOrders.print.continuation.title")}</span>
             </div>
-          ))}
-        </div>
-      </section>
+            <div className="work-order-print-continuation-client">
+              {uppercaseLine(order.clientName)}
+            </div>
+            {continued.map((block) => (
+              <div
+                key={block.id}
+                className="work-order-print-continuation-section"
+                data-block={block.id}
+              >
+                <div className="work-order-print-continuation-heading">
+                  {continuationTitle[block.id]}
+                </div>
+                <div className={`work-order-print-block work-order-print-block-${block.id}`}>
+                  {blockContent[block.id]}
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+      </>
     );
   }
   return (

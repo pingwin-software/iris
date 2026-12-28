@@ -565,6 +565,40 @@
   .work-order-print-sheet {
     display: flex !important;
   }
+
+  .work-order-print-continuation {
+    display: block !important;
+  }
+
+  /* The app shell is a fixed box the height of the window, and it clips what
+     lies below. A sheet that goes to print needs ordinary page flow, or its
+     continuation page is lost: every box around the sheet becomes a plain
+     block, and whatever stands beside them (top bar, menu, notices, dialogs)
+     stays off the paper. The editor's preview (-screen) is not printed. */
+  body:has(.work-order-print-sheet:not(.work-order-print-sheet-screen))
+    *:has(.work-order-print-sheet) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    border: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+  }
+
+  body:has(.work-order-print-sheet:not(.work-order-print-sheet-screen))
+    > *:not(:has(.work-order-print-sheet)),
+  body:has(.work-order-print-sheet:not(.work-order-print-sheet-screen))
+    *:has(.work-order-print-sheet)
+    > *:not(:has(.work-order-print-sheet)):not(.work-order-print-sheet):not(
+      .work-order-print-continuation
+    ) {
+    display: none !important;
+  }
 }
 
 /* The printed work order. These rules are not print-only, so the sheet can
@@ -588,7 +622,10 @@
 
 .work-order-print-sheet *,
 .work-order-print-sheet *::before,
-.work-order-print-sheet *::after {
+.work-order-print-sheet *::after,
+.work-order-print-continuation *,
+.work-order-print-continuation *::before,
+.work-order-print-continuation *::after {
   box-sizing: border-box;
   background-color: #fff !important;
   color: #000 !important;
@@ -598,6 +635,42 @@
   font-variant-numeric: normal !important;
   -webkit-font-smoothing: auto !important;
   -moz-osx-font-smoothing: auto !important;
+}
+
+/* The page after the sheet: the blocks of an organization's layout whose
+   content did not fit, in full (the PDF template has the same page). Like the
+   sheet it exists only for the browser's print. */
+.work-order-print-continuation {
+  display: none;
+  box-sizing: border-box;
+  width: 194mm;
+  margin: 0 auto;
+  break-before: page;
+  page-break-before: always;
+  padding-top: 2mm;
+  background: #fff !important;
+  color: #000 !important;
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.12;
+}
+
+.work-order-print-continuation-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4mm;
+  margin-bottom: 3mm;
+  border-bottom: 2px solid #000;
+  padding-bottom: 2mm;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.work-order-print-continuation-client {
+  margin-bottom: 4mm;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .work-order-print-title {
@@ -1111,6 +1184,7 @@
 
 /* Neighbors share one line: each block overlaps the next by its border. */
 .work-order-print-block {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1262,12 +1336,62 @@
 .work-order-print-more {
   flex: 0 0 auto;
   margin-top: auto;
-  padding-top: 0.5mm;
+  padding: 0.5mm 1mm 0;
   font-size: 9px;
   font-weight: 700;
   line-height: 1.1;
   text-align: right;
   overflow-wrap: anywhere;
+}
+
+/* The web sheet cannot cut its content back (React owns it), so its marker
+   lies over the block's last line instead of following the text. */
+.work-order-print-more-overlay {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  margin: 0;
+  padding: 0.5mm 2.5mm 1mm;
+  background: #fff;
+}
+
+.work-order-print-block[data-overflow] > .work-order-print-more-overlay {
+  display: block;
+}
+
+/* A block whose content did not fit (D-031): its heading, then the block
+   drawn again at its natural height with everything in it. */
+.work-order-print-continuation-section {
+  margin-bottom: 5mm;
+}
+
+.work-order-print-continuation-section * {
+  box-sizing: border-box;
+}
+
+.work-order-print-continuation-heading {
+  margin-bottom: 1.5mm;
+  font-size: 13px;
+  font-weight: 800;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.work-order-print-continuation-section .work-order-print-block {
+  margin: 0;
+  overflow: visible;
+}
+
+.work-order-print-continuation-section .work-order-print-label {
+  display: none;
+}
+
+.work-order-print-continuation-section .work-order-print-block-billing,
+.work-order-print-continuation-section .work-order-print-block-delivery,
+.work-order-print-continuation-section .work-order-print-block-parcels {
+  max-width: 90mm;
 }
 /* print-grid:end */
 

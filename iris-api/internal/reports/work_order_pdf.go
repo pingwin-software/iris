@@ -1139,35 +1139,6 @@ const htmlTemplateStr = `<!DOCTYPE html>
       page-break-inside: avoid;
     }
 
-    /* A block whose content did not fit (D-031): its heading, then the block
-       drawn again at its natural height with everything in it. */
-    .work-order-print-continuation-section {
-      margin-bottom: 5mm;
-    }
-
-    .work-order-print-continuation-heading {
-      margin-bottom: 1.5mm;
-      font-size: 13px;
-      font-weight: 800;
-      break-after: avoid;
-      page-break-after: avoid;
-    }
-
-    .work-order-print-continuation-section .work-order-print-block {
-      margin: 0;
-      overflow: visible;
-    }
-
-    .work-order-print-continuation-section .work-order-print-label {
-      display: none;
-    }
-
-    .work-order-print-continuation-section .work-order-print-block-billing,
-    .work-order-print-continuation-section .work-order-print-block-delivery,
-    .work-order-print-continuation-section .work-order-print-block-parcels {
-      max-width: 90mm;
-    }
-
     .work-order-print-signature-value {
       min-height: 10mm;
       border-bottom: 1px solid #000;
@@ -1200,6 +1171,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
 
     /* Neighbors share one line: each block overlaps the next by its border. */
     .work-order-print-block {
+      position: relative;
       display: flex;
       flex-direction: column;
       min-width: 0;
@@ -1351,12 +1323,62 @@ const htmlTemplateStr = `<!DOCTYPE html>
     .work-order-print-more {
       flex: 0 0 auto;
       margin-top: auto;
-      padding-top: 0.5mm;
+      padding: 0.5mm 1mm 0;
       font-size: 9px;
       font-weight: 700;
       line-height: 1.1;
       text-align: right;
       overflow-wrap: anywhere;
+    }
+
+    /* The web sheet cannot cut its content back (React owns it), so its marker
+       lies over the block's last line instead of following the text. */
+    .work-order-print-more-overlay {
+      display: none;
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      margin: 0;
+      padding: 0.5mm 2.5mm 1mm;
+      background: #fff;
+    }
+
+    .work-order-print-block[data-overflow] > .work-order-print-more-overlay {
+      display: block;
+    }
+
+    /* A block whose content did not fit (D-031): its heading, then the block
+       drawn again at its natural height with everything in it. */
+    .work-order-print-continuation-section {
+      margin-bottom: 5mm;
+    }
+
+    .work-order-print-continuation-section * {
+      box-sizing: border-box;
+    }
+
+    .work-order-print-continuation-heading {
+      margin-bottom: 1.5mm;
+      font-size: 13px;
+      font-weight: 800;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .work-order-print-continuation-section .work-order-print-block {
+      margin: 0;
+      overflow: visible;
+    }
+
+    .work-order-print-continuation-section .work-order-print-label {
+      display: none;
+    }
+
+    .work-order-print-continuation-section .work-order-print-block-billing,
+    .work-order-print-continuation-section .work-order-print-block-delivery,
+    .work-order-print-continuation-section .work-order-print-block-parcels {
+      max-width: 90mm;
     }
     /* print-grid:end */
   </style>

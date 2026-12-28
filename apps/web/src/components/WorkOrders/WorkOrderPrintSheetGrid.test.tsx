@@ -185,6 +185,129 @@ describe("WorkOrderPrintSheet with a stored layout", () => {
     expect(listeners.size).toBe(0);
   });
 
+  // Makes the given blocks taller than their box whatever the font size.
+  const overflowBlocks = (...ids: string[]): void => {
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({
+      fontSize: "20px",
+    } as CSSStyleDeclaration);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return ids.includes(this.dataset.block ?? "") ? 500 : 100;
+    });
+  };
+  const marked = (container: HTMLElement): string[] =>
+    Array.from(container.querySelectorAll<HTMLElement>("[data-overflow]")).map(
+      (block) => block.dataset.block ?? "",
+    );
+
+  it("gives every block that can continue a marker, and no other", () => {
+    const { container } = render(
+      <WorkOrderPrintSheet order={order} layout={defaultPrintLayout()} />,
+    );
+    const markerOf = (id: string) =>
+      container.querySelector(`[data-block="${id}"] > .work-order-print-more`);
+    for (const id of [
+      "client",
+      "description",
+      "billing",
+      "finishing",
+      "parcels",
+      "delivery",
+      "note",
+      "shippingAddress",
+    ]) {
+      expect(markerOf(id), id).toHaveTextContent("NASTAVAK NA SLEDEĆOJ STRANI →");
+    }
+    for (const id of ["issueDate", "completionDate", "items", "signature"]) {
+      expect(markerOf(id), id).toBeNull();
+    }
+    expect(marked(container)).toEqual([]);
+    expect(container.querySelector(".work-order-print-continuation")).toBeNull();
+  });
+
+  it("prints a block that does not fit in full on a continuation page", () => {
+    overflowBlocks("note", "description");
+    const { container } = render(
+      <WorkOrderPrintSheet order={order} layout={defaultPrintLayout()} />,
+    );
+    // Marked in the order of the sheet, whatever order they were found in.
+    expect(marked(container)).toEqual(["description", "note"]);
+    const continuation = container.querySelector<HTMLElement>(
+      ".work-order-print-continuation",
+    )!;
+    expect(
+      continuation.querySelector(".work-order-print-continuation-title"),
+    ).toHaveTextContent(`RADNI NALOG ${order.orderNumber}NASTAVAK`);
+    const sections = Array.from(
+      continuation.querySelectorAll<HTMLElement>(".work-order-print-continuation-section"),
+    );
+    expect(sections.map((section) => section.dataset.block)).toEqual(["description", "note"]);
+    expect(
+      sections[0].querySelector(".work-order-print-continuation-heading"),
+    ).toHaveTextContent("OPIS POSLA");
+    expect(sections[0].querySelector("strong")).toHaveTextContent("4/4");
+    expect(sections[1]).toHaveTextContent("Zvati pre isporuke");
+    expect(sections[1].querySelector(".work-order-print-more")).toBeNull();
+    // The copy is not a block of the grid: the fit pass leaves it alone.
+    expect(
+      sections[1].querySelector<HTMLElement>(".work-order-print-block-content")!.style.fontSize,
+    ).toBe("");
+  });
+
+  it("adds the continuation page when the hidden sheet goes to print", () => {
+    const listeners = new Set<() => void>();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+    }));
+    // Hidden on screen: every box measures nothing.
+    const { container } = render(
+      <WorkOrderPrintSheet order={order} layout={defaultPrintLayout()} />,
+    );
+    expect(container.querySelector(".work-order-print-continuation")).toBeNull();
+    overflowBlocks("note");
+    listeners.forEach((listener) => listener());
+    // In the document at once: the browser lays the pages out right after.
+    expect(marked(container)).toEqual(["note"]);
+    expect(
+      container.querySelector(".work-order-print-continuation-section"),
+    ).toHaveTextContent("Zvati pre isporuke");
+  });
+
+  it("only marks the block in the editor's preview, which shows one page", () => {
+    overflowBlocks("note");
+    const { container } = render(
+      <WorkOrderPrintSheet order={order} layout={defaultPrintLayout()} screen />,
+    );
+    expect(marked(container)).toEqual(["note"]);
+    expect(container.querySelector(".work-order-print-continuation")).toBeNull();
+  });
+
+  it("drops the marker and the page once the content fits again", () => {
+    overflowBlocks("note");
+    const view = render(<WorkOrderPrintSheet order={order} layout={defaultPrintLayout()} />);
+    expect(marked(view.container)).toEqual(["note"]);
+    vi.restoreAllMocks();
+    view.rerender(
+      <WorkOrderPrintSheet order={{ ...order, note: "Kratko" }} layout={defaultPrintLayout()} />,
+    );
+    expect(marked(view.container)).toEqual([]);
+    expect(view.container.querySelector(".work-order-print-continuation")).toBeNull();
+  });
+
+  it("never continues Stavke or a single value from the web sheet", () => {
+    overflowBlocks("items", "issueDate", "signature");
+    const { container } = render(
+      <WorkOrderPrintSheet order={order} layout={defaultPrintLayout()} />,
+    );
+    expect(marked(container)).toEqual([]);
+    expect(container.querySelector(".work-order-print-continuation")).toBeNull();
+  });
+
   it("shows itself on screen only when asked", () => {
     const hidden = render(<WorkOrderPrintSheet order={order} layout={defaultPrintLayout()} />);
     expect(hidden.container.querySelector(".work-order-print-sheet")).not.toHaveClass(
