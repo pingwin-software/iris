@@ -1,6 +1,9 @@
 package domain
 
-import "encoding/json"
+import (
+	"bytes"
+	"encoding/json"
+)
 
 // The domain package holds the data shapes shared across the API.
 //
@@ -308,6 +311,9 @@ type OrganizationSettings struct {
 	// PrintItemColumns is the left-to-right order of the printout's numeric
 	// line-item columns. Always a permutation of the three known columns.
 	PrintItemColumns []PrintItemColumn `json:"printItemColumns"`
+	// PrintLayout is the organization's own arrangement of the printed work
+	// order, or nil while it has never saved one (the built-in sheet prints).
+	PrintLayout *PrintLayout `json:"printLayout"`
 	// ShowShippingOptions toggles the work-order form's extra shipping/handling
 	// fields (drives-out, wait-for-payment, packaging, labeling, fragile,
 	// signature, insurance). Off by default so the form stays compact.
@@ -391,6 +397,32 @@ type OrganizationSettingsUpdate struct {
 	PrintItemColumns    *[]PrintItemColumn `json:"printItemColumns"`
 	ShowShippingOptions *bool              `json:"showShippingOptions"`
 	SellerIdentity      *SellerIdentity    `json:"sellerIdentity"`
+	// PrintLayout is three-state, unlike the pointers above, because null is a
+	// meaningful value here: absent leaves the layout alone, null clears it,
+	// an object replaces it.
+	PrintLayout OptionalPrintLayout `json:"printLayout"`
+}
+
+// OptionalPrintLayout tells an absent "printLayout" key (Set false) from an
+// explicit null (Set true, Value nil) and from a layout.
+type OptionalPrintLayout struct {
+	Set   bool
+	Value *PrintLayout
+}
+
+// UnmarshalJSON runs only when the key is present, null included.
+func (o *OptionalPrintLayout) UnmarshalJSON(data []byte) error {
+	o.Set = true
+	o.Value = nil
+	if string(bytes.TrimSpace(data)) == "null" {
+		return nil
+	}
+	var layout PrintLayout
+	if err := json.Unmarshal(data, &layout); err != nil {
+		return err
+	}
+	o.Value = &layout
+	return nil
 }
 
 // LoginLogo is the image an organization shows on its sign-in screen. Admins

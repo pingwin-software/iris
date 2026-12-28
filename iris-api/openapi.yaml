@@ -6394,10 +6394,69 @@ components:
       minItems: 3
       maxItems: 3
       example: [quantity, unitPrice, total]
+    PrintLayoutBlock:
+      type: object
+      description: >-
+        One block of the printed work order placed on the sheet's 12 x 24 grid.
+        `x`/`y` are the zero-based column and row of its top-left cell, `w`/`h`
+        its size in cells. Each block type has a minimum size.
+      required: [id, x, y, w, h]
+      properties:
+        id:
+          type: string
+          enum: [client, issueDate, completionDate, description, items, billing, finishing, parcels, delivery, note, shippingAddress, signature]
+        x:
+          type: integer
+          minimum: 0
+          maximum: 11
+        y:
+          type: integer
+          minimum: 0
+          maximum: 23
+        w:
+          type: integer
+          minimum: 1
+          maximum: 12
+        h:
+          type: integer
+          minimum: 1
+          maximum: 24
+    PrintLayout:
+      type: object
+      description: >-
+        An organization's own arrangement of the printed work order (D-031).
+        Blocks may not overlap or leave the grid; a block that is not listed is
+        switched off, except `client`, `issueDate`, `description`, `items` and
+        `note`, which must be present. Invalid layouts are rejected with 422.
+      required: [version, blocks]
+      properties:
+        version:
+          type: integer
+          enum: [1]
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrintLayoutBlock'
+      example:
+        version: 1
+        blocks:
+          - { id: client, x: 0, y: 0, w: 9, h: 2 }
+          - { id: issueDate, x: 9, y: 0, w: 3, h: 2 }
+          - { id: description, x: 0, y: 2, w: 12, h: 4 }
+          - { id: items, x: 0, y: 6, w: 12, h: 14 }
+          - { id: note, x: 0, y: 20, w: 12, h: 4 }
     OrganizationSettings:
       type: object
-      required: [firmName, pdfSections, billingDefaults, priorityDefaults, printItemColumns, showShippingOptions, sellerIdentity, modules]
+      required: [firmName, pdfSections, billingDefaults, priorityDefaults, printItemColumns, printLayout, showShippingOptions, sellerIdentity, modules]
       properties:
+        printLayout:
+          description: >-
+            The organization's arrangement of the printed work order, or null
+            while it has never saved one: the built-in sheet prints then, with
+            `pdfSections` deciding which optional sections show.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/PrintLayout'
         modules:
           readOnly: true
           description: >-
@@ -6519,6 +6578,17 @@ components:
         unchanged. A `modules` property, if sent, is ignored (only Backoffice
         superadmins switch modules).
       properties:
+        printLayout:
+          description: >-
+            A layout replaces the stored one and sets `pdfSections.delivery`,
+            `billing`, `shippingAddress` and `signatures` from which of the
+            blocks `delivery`, `billing`, `shippingAddress` and `signature` it
+            contains (`completion` is not touched). `null` clears the layout,
+            returning to the built-in sheet, and keeps the flags as they are.
+            Omit the property to leave the layout unchanged.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/PrintLayout'
         firmName:
           type: string
           description: The shop's display name shown in the app branding.

@@ -15,6 +15,7 @@ import (
 const (
 	firmNameSettingKey            = "firm_name"
 	pdfSectionsSettingKey         = "pdf_sections"
+	printLayoutSettingKey         = "print_layout"
 	billingDefaultsSettingKey     = "billing_defaults"
 	priorityDefaultsSettingKey    = "priority_defaults"
 	printItemColumnsSettingKey    = "print_item_columns"
@@ -62,7 +63,7 @@ func loadOrganizationSettings(ctx context.Context, q dbExecQuerier, tenantID str
 
 	rows, err := q.QueryContext(
 		ctx,
-		`SELECT key, value FROM app_settings WHERE tenant_id = ? AND key IN (?, ?, ?, ?, ?, ?, ?, ?)`,
+		`SELECT key, value FROM app_settings WHERE tenant_id = ? AND key IN (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		tenantID,
 		firmNameSettingKey,
 		pdfSectionsSettingKey,
@@ -72,6 +73,7 @@ func loadOrganizationSettings(ctx context.Context, q dbExecQuerier, tenantID str
 		showShippingOptionsSettingKey,
 		sellerIdentitySettingKey,
 		modulesSettingKey,
+		printLayoutSettingKey,
 	)
 	if err != nil {
 		return domain.OrganizationSettings{}, fmt.Errorf("load organization settings: %w", err)
@@ -126,6 +128,8 @@ func loadOrganizationSettings(ctx context.Context, q dbExecQuerier, tenantID str
 			}
 		case modulesSettingKey:
 			settings.Modules = parseModules(value)
+		case printLayoutSettingKey:
+			settings.PrintLayout = parseStoredPrintLayout(value)
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -237,6 +241,16 @@ func (s *SQLiteStore) UpdateOrganizationSettings(
 			return domain.OrganizationSettings{}, fmt.Errorf("marshal seller identity: %w", err)
 		}
 		writes[sellerIdentitySettingKey] = string(encoded)
+	}
+	if update.PrintLayout.Set {
+		encodedLayout, encodedSections, err := applyPrintLayoutUpdate(&current, update.PrintLayout.Value)
+		if err != nil {
+			return domain.OrganizationSettings{}, err
+		}
+		writes[printLayoutSettingKey] = encodedLayout
+		if encodedSections != "" {
+			writes[pdfSectionsSettingKey] = encodedSections
+		}
 	}
 
 	for key, value := range writes {

@@ -56,6 +56,7 @@ type FixtureStore struct {
 	fixtureUsers        []domain.FixtureUser
 	firmName            string
 	pdfSections         *domain.PDFSections
+	printLayout         *domain.PrintLayout
 	billingDefaults     *domain.BillingDefaults
 	priorityDefaults    *domain.PriorityDefaults
 	printItemColumns    *[]domain.PrintItemColumn
