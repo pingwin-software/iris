@@ -24,8 +24,8 @@ The stack (`docker-compose.yml`) has three services:
 
 Images (public GHCR packages, so pulling needs no login):
 
-- `ghcr.io/losbobes/iris-backend:latest`
-- `ghcr.io/losbobes/iris-frontend:latest`
+- `ghcr.io/pingwin-software/iris-backend:latest`
+- `ghcr.io/pingwin-software/iris-frontend:latest`
 - `postgres:16.15` (Docker Hub)
 
 Files in this folder that go to the server:
@@ -315,8 +315,8 @@ Every build publishes immutable tags alongside `:latest` (`:git-<sha7>`, and
 `docker-compose.yml`:
 
 ```yaml
-image: ghcr.io/losbobes/iris-backend:git-1a2b3c4
-image: ghcr.io/losbobes/iris-frontend:git-1a2b3c4
+image: ghcr.io/pingwin-software/iris-backend:git-1a2b3c4
+image: ghcr.io/pingwin-software/iris-frontend:git-1a2b3c4
 ```
 
 and run `docker compose up -d`. Change them back to `:latest` to resume
