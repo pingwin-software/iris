@@ -114,7 +114,7 @@ jobs:
             # rollback (the pull step above does exactly that). Other apps'
             # images on this shared box are left untouched.
             docker image prune -f
-            for repo in ghcr.io/losbobes/iris-backend ghcr.io/losbobes/iris-frontend; do
+            for repo in ghcr.io/pingwin-software/iris-backend ghcr.io/pingwin-software/iris-frontend; do
               docker images "$repo" --format '{{.Repository}}:{{.Tag}}' \
                 | grep -vE ":(${IRIS_IMAGE_TAG}|latest|<none>)$" \
                 | xargs -r docker image rm >/dev/null 2>&1 || true
