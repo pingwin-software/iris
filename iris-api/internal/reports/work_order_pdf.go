@@ -147,6 +147,23 @@ type PrintGridBlock struct {
 	ID          string
 	Column, Row int
 	W, H        int
+	// Title heads the block's section of the continuation page when its
+	// content does not fit; empty for blocks that only ever shrink.
+	Title string
+}
+
+// printBlockTitles names the blocks whose content can continue on the next
+// page. Dates and the signature hold one value and only shrink.
+var printBlockTitles = map[string]string{
+	"client":          "KLIJENT",
+	"description":     "OPIS POSLA",
+	"items":           "STAVKE",
+	"billing":         "VRSTA DOKUMENTA",
+	"finishing":       "DORADA",
+	"parcels":         "PAKETI",
+	"delivery":        "NAČIN ISPORUKE",
+	"note":            "NAPOMENA",
+	"shippingAddress": "ADRESA ZA DOSTAVU",
 }
 
 func buildPrintGrid(layout *domain.PrintLayout) []PrintGridBlock {
@@ -155,7 +172,7 @@ func buildPrintGrid(layout *domain.PrintLayout) []PrintGridBlock {
 	}
 	grid := make([]PrintGridBlock, 0, len(layout.Blocks))
 	for _, b := range layout.Blocks {
-		grid = append(grid, PrintGridBlock{ID: b.ID, Column: b.X + 1, Row: b.Y + 1, W: b.W, H: b.H})
+		grid = append(grid, PrintGridBlock{ID: b.ID, Column: b.X + 1, Row: b.Y + 1, W: b.W, H: b.H, Title: printBlockTitles[b.ID]})
 	}
 	return grid
 }
@@ -1122,6 +1139,35 @@ const htmlTemplateStr = `<!DOCTYPE html>
       page-break-inside: avoid;
     }
 
+    /* A block whose content did not fit (D-031): its heading, then the block
+       drawn again at its natural height with everything in it. */
+    .work-order-print-continuation-section {
+      margin-bottom: 5mm;
+    }
+
+    .work-order-print-continuation-heading {
+      margin-bottom: 1.5mm;
+      font-size: 13px;
+      font-weight: 800;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    .work-order-print-continuation-section .work-order-print-block {
+      margin: 0;
+      overflow: visible;
+    }
+
+    .work-order-print-continuation-section .work-order-print-label {
+      display: none;
+    }
+
+    .work-order-print-continuation-section .work-order-print-block-billing,
+    .work-order-print-continuation-section .work-order-print-block-delivery,
+    .work-order-print-continuation-section .work-order-print-block-parcels {
+      max-width: 90mm;
+    }
+
     .work-order-print-signature-value {
       min-height: 10mm;
       border-bottom: 1px solid #000;
@@ -1299,6 +1345,19 @@ const htmlTemplateStr = `<!DOCTYPE html>
       min-height: 1.6em;
       padding-top: 0.3em;
     }
+
+    /* Content that does not fit its block even at the smallest font: the block
+       keeps what fits and says that the rest is on the next page. */
+    .work-order-print-more {
+      flex: 0 0 auto;
+      margin-top: auto;
+      padding-top: 0.5mm;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1.1;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
     /* print-grid:end */
   </style>
 </head>
@@ -1310,7 +1369,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
     <!-- The organization's own layout (D-031): one box per block on the grid. -->
     <div class="work-order-print-grid">
       {{range $b := .Grid}}
-      <div class="work-order-print-block work-order-print-block-{{$b.ID}}" data-block="{{$b.ID}}" style="grid-column: {{$b.Column}} / span {{$b.W}}; grid-row: {{$b.Row}} / span {{$b.H}}">
+      <div class="work-order-print-block work-order-print-block-{{$b.ID}}" data-block="{{$b.ID}}" style="grid-column: {{$b.Column}} / span {{$b.W}}; grid-row: {{$b.Row}} / span {{$b.H}}"{{if $b.Title}} data-block-title="{{$b.Title}}"{{end}}>
         {{if eq $b.ID "client"}}{{template "block-client" $}}
         {{else if eq $b.ID "issueDate"}}{{template "block-issueDate" $}}
         {{else if eq $b.ID "completionDate"}}{{template "block-completionDate" $}}
@@ -1532,12 +1591,113 @@ const htmlTemplateStr = `<!DOCTYPE html>
           content.style.fontSize = size + 'px';
         }
       }
+      var MORE = 'NASTAVAK NA SLEDEĆOJ STRANI →';
+      function tooTall(block) {
+        return block.scrollHeight > block.clientHeight;
+      }
+      // The container whose children are the content's lines or rows.
+      function linesOf(content) {
+        var el = content;
+        while (el.children.length === 1) el = el.firstElementChild;
+        return el;
+      }
+      function lastTextNode(root) {
+        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        var last = null;
+        while (walker.nextNode()) {
+          if (walker.currentNode.nodeValue.replace(/\s+/g, '') !== '') last = walker.currentNode;
+        }
+        return last;
+      }
+      // Removes a node and every ancestor it leaves without text, up to root.
+      function prune(node, root) {
+        while (node && node !== root) {
+          var parent = node.parentNode;
+          parent.removeChild(node);
+          if (parent === root || parent.textContent.replace(/\s+/g, '') !== '') return;
+          node = parent;
+        }
+      }
+      // Cuts the first-page block back until it fits again: whole trailing
+      // lines or rows first, then the last one word by word.
+      function trimToFit(block, content) {
+        var lines = linesOf(content);
+        while (tooTall(block) && lines.children.length > 1) {
+          lines.removeChild(lines.lastElementChild);
+        }
+        for (var guard = 0; guard < 200 && tooTall(block); guard++) {
+          var node = lastTextNode(content);
+          if (!node) return;
+          var text = node.nodeValue;
+          node.nodeValue = '';
+          if (tooTall(block)) {
+            // Too tall even without this text: it goes, the one before is next.
+            prune(node, content);
+            continue;
+          }
+          var low = 0;
+          var high = text.length;
+          while (low < high) {
+            var middle = (low + high + 1) >> 1;
+            node.nodeValue = text.slice(0, middle) + '…';
+            if (tooTall(block)) high = middle - 1; else low = middle;
+          }
+          var cut = low < text.length ? text.lastIndexOf(' ', low) : low;
+          var kept = text.slice(0, Math.max(cut, 0)).replace(/\s+$/, '');
+          if (kept === '') {
+            node.nodeValue = '';
+            prune(node, content);
+          } else {
+            node.nodeValue = kept + '…';
+          }
+        }
+      }
+      // A block that is still too tall at the smallest font: its whole content
+      // goes to the continuation page, and the block keeps what fits plus a
+      // marker. Returns that page's section, or null when the block fits.
+      function continueBlock(block) {
+        var content = block.querySelector('[data-print-fit]');
+        var title = block.getAttribute('data-block-title');
+        if (!content || !title || !tooTall(block)) return null;
+        var whole = content.cloneNode(true);
+        whole.style.fontSize = '';
+        whole.removeAttribute('data-print-fit');
+        var box = document.createElement('div');
+        box.className = 'work-order-print-block work-order-print-block-' + block.getAttribute('data-block');
+        box.appendChild(whole);
+        var section = newSection(block.getAttribute('data-block'), title);
+        section.appendChild(box);
+        block.setAttribute('data-overflow', '');
+        var more = document.createElement('div');
+        more.className = 'work-order-print-more';
+        more.textContent = MORE;
+        block.appendChild(more);
+        trimToFit(block, content);
+        return section;
+      }
+      function newSection(id, title) {
+        var section = document.createElement('div');
+        section.className = 'work-order-print-continuation-section';
+        section.setAttribute('data-block', id);
+        var heading = document.createElement('div');
+        heading.className = 'work-order-print-continuation-heading';
+        heading.textContent = title;
+        section.appendChild(heading);
+        return section;
+      }
       var blocks = document.querySelectorAll('.work-order-print-grid > .work-order-print-block');
+      var sections = {};
       if (blocks.length) {
         // An organization's own layout: every block shrinks its marked content
         // to its fixed box. Mirrors the grid branch of WorkOrderPrintSheet.tsx.
         for (var b = 0; b < blocks.length; b++) {
           fitElement(blocks[b], blocks[b].querySelector('[data-print-fit]'));
+        }
+        // What still does not fit continues on the next page (Stavke below).
+        for (var c = 0; c < blocks.length; c++) {
+          if (blocks[c].getAttribute('data-block') === 'items') continue;
+          var section = continueBlock(blocks[c]);
+          if (section) sections[blocks[c].getAttribute('data-block')] = section;
         }
       } else {
         fit('.work-order-print-job-description', '.work-order-print-description-lines');
@@ -1547,6 +1707,34 @@ const htmlTemplateStr = `<!DOCTYPE html>
         fit('.work-order-print-finishing', '.work-order-print-finishing-lines');
       }
       splitItems();
+      // The continuation page of a layout: one section per block that did not
+      // fit, in the order of the sheet. Stavke alone keep the page they always
+      // had (their name in the title, no heading).
+      (function () {
+        var cont = document.querySelector('.work-order-print-continuation');
+        var contLines = cont && cont.querySelector('.work-order-print-continuation-lines');
+        if (!cont || !contLines || !blocks.length) return;
+        var others = Object.keys(sections).length > 0;
+        if (!cont.hidden) {
+          var items = document.querySelector('.work-order-print-block-items');
+          var stavke = newSection('items', items ? items.getAttribute('data-block-title') : '');
+          if (!others) stavke.removeChild(stavke.firstChild);
+          stavke.appendChild(contLines);
+          sections.items = stavke;
+        } else if (!others) {
+          return;
+        } else {
+          contLines.parentNode.removeChild(contLines);
+        }
+        for (var s = 0; s < blocks.length; s++) {
+          var ready = sections[blocks[s].getAttribute('data-block')];
+          if (ready) cont.appendChild(ready);
+        }
+        if (others) {
+          cont.querySelector('.work-order-print-continuation-title span:last-child').textContent = 'NASTAVAK';
+          cont.hidden = false;
+        }
+      })();
       // Shrink any numeric stavke cell whose value is too wide for its fixed
       // column, so large figures scale down instead of overflowing.
       var cells = document.querySelectorAll('.work-order-print-job-lines .work-order-print-col-num');

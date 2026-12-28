@@ -1256,6 +1256,19 @@
   min-height: 1.6em;
   padding-top: 0.3em;
 }
+
+/* Content that does not fit its block even at the smallest font: the block
+   keeps what fits and says that the rest is on the next page. */
+.work-order-print-more {
+  flex: 0 0 auto;
+  margin-top: auto;
+  padding-top: 0.5mm;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
 /* print-grid:end */
 
 /* Process graph editor (React Flow). The library's base stylesheet is
