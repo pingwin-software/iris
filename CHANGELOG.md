@@ -2,6 +2,12 @@
 
 All notable changes to Iris. Generated from `.changeset/` files on merge to main; do not edit released entries by hand.
 
+## 2.31.1 — 2026-12-28
+
+### Patch
+
+- Deploys pull the images from the repository's new GitHub organization, so releases reach the server again.
+
 ## 2.31.0 — 2026-12-28
 
 ### Minor
