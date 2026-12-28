@@ -2,6 +2,12 @@
 
 All notable changes to Iris. Generated from `.changeset/` files on merge to main; do not edit released entries by hand.
 
+## 2.32.0 — 2026-12-28
+
+### Minor
+
+- irisctl proforma issues a profaktura (advance payment request) in the vendor invoice layout.
+
 ## 2.31.1 — 2026-12-28
 
 ### Patch
