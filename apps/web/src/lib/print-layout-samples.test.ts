@@ -3,7 +3,9 @@ import {
   blankSampleOrder,
   builtInSampleOrder,
   pickSampleOrder,
+  unprintedBlocks,
 } from '@/lib/print-layout-samples'
+import { defaultPrintLayout } from '@/lib/print-layout'
 import { makeWorkOrder } from '@/test/work-order-factory'
 import type { InvoiceLineItem } from '@/types/work-order'
 
@@ -73,5 +75,27 @@ describe('sample orders for the layout editor', () => {
     expect(pickSampleOrder('typical', []).id).toBe(builtInSampleOrder().id)
     expect(pickSampleOrder('longest', []).id).toBe(builtInSampleOrder().id)
     expect(pickSampleOrder('blank', [withLines('x', 2)]).id).toBe(blankSampleOrder().id)
+  })
+
+  it('names the switched-off blocks an order has data for', () => {
+    const full = defaultPrintLayout()
+    const sample = builtInSampleOrder()
+    expect(unprintedBlocks(full, sample)).toEqual([])
+    const without = (...ids: string[]) => ({
+      ...full,
+      blocks: full.blocks.filter((block) => !ids.includes(block.id)),
+    })
+    expect(unprintedBlocks(without('finishing', 'parcels', 'signature'), sample)).toEqual([
+      'finishing',
+      'parcels',
+      'signature',
+    ])
+    // Nothing to lose on an order that has none of it.
+    expect(
+      unprintedBlocks(
+        without('finishing', 'parcels', 'signature', 'delivery', 'billing', 'shippingAddress', 'completionDate'),
+        blankSampleOrder(),
+      ),
+    ).toEqual([])
   })
 })

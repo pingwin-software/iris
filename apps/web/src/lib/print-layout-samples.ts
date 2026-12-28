@@ -3,6 +3,7 @@
  * organization's own where it has some, so the admin judges the layout on real
  * work, and a built-in one where it has none.
  */
+import type { PrintLayout, PrintLayoutBlockId } from '@/types/settings'
 import type { WorkOrder } from '@/types/work-order'
 
 export type SampleKind = 'typical' | 'longest' | 'blank'
@@ -128,4 +129,27 @@ export function pickSampleOrder(kind: SampleKind, orders: WorkOrder[]): WorkOrde
     if (lines !== 0) return lines > 0 ? order : longest
     return order.jobDescription.length > longest.jobDescription.length ? order : longest
   })
+}
+
+/**
+ * The switched-off blocks whose data this order has: what the layout would
+ * silently leave off the printout. Required blocks are always on the sheet.
+ */
+export function unprintedBlocks(layout: PrintLayout, order: WorkOrder): PrintLayoutBlockId[] {
+  const shipping = order.shipping
+  const has: Partial<Record<PrintLayoutBlockId, boolean>> = {
+    completionDate: Boolean(order.dueDate ?? order.completionDate),
+    billing: Boolean(order.billingDocumentType) || order.isPaid,
+    finishing: Boolean(order.jobDetails?.finishingNote?.trim()),
+    parcels: shipping.packages.length > 0 || shipping.estimatedPostage != null,
+    delivery:
+      Boolean(shipping.deliveryMethod) ||
+      Boolean(shipping.postagePaymentType) ||
+      shipping.drivesOut ||
+      shipping.waitForPayment,
+    shippingAddress: Boolean(shipping.shippingAddress?.trim()),
+    signature: Boolean(order.executedBy?.trim() || order.issuedBy?.trim()),
+  }
+  const onSheet = new Set(layout.blocks.map((block) => block.id))
+  return (Object.keys(has) as PrintLayoutBlockId[]).filter((id) => has[id] && !onSheet.has(id))
 }

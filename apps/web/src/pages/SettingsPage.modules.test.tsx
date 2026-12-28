@@ -15,7 +15,7 @@ vi.mock('@/components/settings/LoginLogoSettings', () => ({ LoginLogoSettings: (
 vi.mock('@/components/settings/EnumValuesSettings', () => ({ EnumValuesSettings: () => null }))
 vi.mock('@/components/settings/ListDensitySettings', () => ({ ListDensitySettings: () => null }))
 vi.mock('@/components/settings/OrganizationNameSettings', () => ({ OrganizationNameSettings: () => null }))
-vi.mock('@/components/settings/PdfSectionsSettings', () => ({ PdfSectionsSettings: () => null }))
+vi.mock('@/components/settings/PrintLayoutSettings', () => ({ PrintLayoutSettings: () => null }))
 vi.mock('@/components/settings/PrintItemColumnsSettings', () => ({ PrintItemColumnsSettings: () => null }))
 vi.mock('@/components/settings/BillingDefaultsSettings', () => ({ BillingDefaultsSettings: () => null }))
 vi.mock('@/components/settings/PriorityDefaultsSettings', () => ({ PriorityDefaultsSettings: () => null }))
