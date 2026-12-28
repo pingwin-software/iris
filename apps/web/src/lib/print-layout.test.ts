@@ -118,6 +118,13 @@ describe('print layout in fixture mode', () => {
       'Blokovi u rasporedu naloga se preklapaju.',
     )
 
+    // A refused layout refuses the whole call, like the API's PUT.
+    const before = (await api.getSettings()).firmName
+    await expect(
+      api.updateSettings({ firmName: 'Should not stick', printLayout: overlapping }),
+    ).rejects.toThrow('Blokovi u rasporedu naloga se preklapaju.')
+    expect((await api.getSettings()).firmName).toBe(before)
+
     saved = await api.updateSettings({ firmName: 'Demo d.o.o.' })
     expect(saved.printLayout).not.toBeNull()
 

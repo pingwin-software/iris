@@ -902,8 +902,8 @@ const htmlTemplateStr = `<!DOCTYPE html>
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 1.15em;
-      height: 1.15em;
+      width: 1.08em;
+      height: 1.08em;
       margin: 0 auto;
       border: 1px solid #000;
       font-size: 1.4em;
@@ -1542,8 +1542,9 @@ const htmlTemplateStr = `<!DOCTYPE html>
       } else {
         fit('.work-order-print-job-description', '.work-order-print-description-lines');
         fit('.work-order-print-job-items', '.work-order-print-job-lines');
-        fit('.work-order-print-finishing', '.work-order-print-finishing-lines');
+        // The checklist first: when it shrinks, the DORADA box above it grows.
         fit('.work-order-print-delivery-box', '.work-order-print-check-rows');
+        fit('.work-order-print-finishing', '.work-order-print-finishing-lines');
       }
       splitItems();
       // Shrink any numeric stavke cell whose value is too wide for its fixed

@@ -500,9 +500,10 @@ export function WorkOrderPrintSheet({
     }
     fitPanelFont(descPanelRef.current, descLinesRef.current);
     fitPanelFont(itemsPanelRef.current, itemLinesRef.current);
-    fitPanelFont(finishingPanelRef.current, finishingLinesRef.current);
-    // A long checklist shrinks as a whole rather than squeezing its rows.
+    // A long checklist shrinks as a whole rather than squeezing its rows. It
+    // goes first: when it shrinks, the DORADA box above it grows.
     fitPanelFont(deliveryBoxRef.current, checkRowsRef.current);
+    fitPanelFont(finishingPanelRef.current, finishingLinesRef.current);
     // After the panel-level vertical fit, shrink any numeric cell whose value is
     // too wide for its fixed column.
     fitCellWidths(itemLinesRef.current);

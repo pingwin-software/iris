@@ -107,7 +107,8 @@ func Validate(layout domain.PrintLayout) error {
 			return errDup
 		}
 		seen[b.ID] = true
-		if b.X < 0 || b.Y < 0 || b.W < 1 || b.H < 1 || b.X+b.W > Columns || b.Y+b.H > Rows {
+		// Compared without sums: a huge coordinate must not wrap around.
+		if b.X < 0 || b.Y < 0 || b.W < 1 || b.H < 1 || b.W > Columns || b.H > Rows || b.X > Columns-b.W || b.Y > Rows-b.H {
 			return errOutside
 		}
 		if b.W < spec.MinW || b.H < spec.MinH {

@@ -1176,7 +1176,12 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
     async updateSettings(
       settings: Partial<Omit<OrganizationSettings, 'modules'>>,
     ): Promise<OrganizationSettings> {
-      // Like the server, any `modules` in the body is ignored.
+      // Like the server, any `modules` in the body is ignored. A layout the
+      // rules refuse rejects the whole call before anything is applied.
+      if (settings.printLayout) {
+        const problem = validatePrintLayout(settings.printLayout)
+        if (problem) throw new Error(problem)
+      }
       if (settings.firmName !== undefined) {
         const next = settings.firmName.trim()
         if (!next) throw new Error('Naziv firme je obavezan.')
@@ -1205,8 +1210,6 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       if (settings.printLayout === null) {
         printLayout = null
       } else if (settings.printLayout !== undefined) {
-        const problem = validatePrintLayout(settings.printLayout)
-        if (problem) throw new Error(problem)
         printLayout = normalizePrintLayout(settings.printLayout)
         pdfSections = derivePdfSections(printLayout, pdfSections)
       }
