@@ -215,6 +215,25 @@ func DefaultPDFSections() PDFSections {
 	}
 }
 
+// PrintLayout is an organization's own arrangement of the printed work order:
+// blocks placed on the sheet's fixed grid. The rules (grid size, known blocks,
+// minimum sizes, the default) live in internal/printlayout. A block that is not
+// listed is switched off. See D-031.
+type PrintLayout struct {
+	Version int                `json:"version"`
+	Blocks  []PrintLayoutBlock `json:"blocks"`
+}
+
+// PrintLayoutBlock places one block: X/Y are the zero-based column and row of
+// its top-left cell, W/H its size in cells.
+type PrintLayoutBlock struct {
+	ID string `json:"id"`
+	X  int    `json:"x"`
+	Y  int    `json:"y"`
+	W  int    `json:"w"`
+	H  int    `json:"h"`
+}
+
 // DefaultBillingDocumentType is the document type (tip dokumenta) new work
 // orders start with until an administrator changes it in the settings.
 const DefaultBillingDocumentType = BillingDocumentTypeProforma

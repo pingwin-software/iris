@@ -1,0 +1,1338 @@
+{
+ "default": {
+  "version": 1,
+  "blocks": [
+   {
+    "id": "client",
+    "x": 0,
+    "y": 0,
+    "w": 9,
+    "h": 2
+   },
+   {
+    "id": "issueDate",
+    "x": 9,
+    "y": 0,
+    "w": 3,
+    "h": 1
+   },
+   {
+    "id": "completionDate",
+    "x": 9,
+    "y": 1,
+    "w": 3,
+    "h": 1
+   },
+   {
+    "id": "description",
+    "x": 0,
+    "y": 2,
+    "w": 12,
+    "h": 3
+   },
+   {
+    "id": "items",
+    "x": 0,
+    "y": 5,
+    "w": 9,
+    "h": 11
+   },
+   {
+    "id": "parcels",
+    "x": 9,
+    "y": 5,
+    "w": 3,
+    "h": 2
+   },
+   {
+    "id": "finishing",
+    "x": 9,
+    "y": 7,
+    "w": 3,
+    "h": 5
+   },
+   {
+    "id": "delivery",
+    "x": 9,
+    "y": 12,
+    "w": 3,
+    "h": 10
+   },
+   {
+    "id": "billing",
+    "x": 0,
+    "y": 16,
+    "w": 9,
+    "h": 2
+   },
+   {
+    "id": "note",
+    "x": 0,
+    "y": 18,
+    "w": 4,
+    "h": 4
+   },
+   {
+    "id": "shippingAddress",
+    "x": 4,
+    "y": 18,
+    "w": 5,
+    "h": 4
+   },
+   {
+    "id": "signature",
+    "x": 0,
+    "y": 22,
+    "w": 12,
+    "h": 2
+   }
+  ]
+ },
+ "valid": [
+  {
+   "name": "default",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "signature",
+      "x": 0,
+      "y": 22,
+      "w": 12,
+      "h": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "only required blocks",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     }
+    ]
+   }
+  },
+  {
+   "name": "hole where parcels were",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "signature",
+      "x": 0,
+      "y": 22,
+      "w": 12,
+      "h": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "signature narrowed to the right",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "signature",
+      "x": 6,
+      "y": 22,
+      "w": 6,
+      "h": 2
+     }
+    ]
+   }
+  }
+ ],
+ "invalid": [
+  {
+   "name": "unknown block",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "logo",
+      "x": 0,
+      "y": 22,
+      "w": 12,
+      "h": 2
+     }
+    ]
+   },
+   "message": "Raspored naloga sadrži nepoznat blok."
+  },
+  {
+   "name": "duplicate block",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "parcels",
+      "x": 0,
+      "y": 22,
+      "w": 3,
+      "h": 2
+     }
+    ]
+   },
+   "message": "Blok se u rasporedu naloga pojavljuje dva puta."
+  },
+  {
+   "name": "past the right edge",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "signature",
+      "x": 6,
+      "y": 22,
+      "w": 7,
+      "h": 2
+     }
+    ]
+   },
+   "message": "Blok izlazi van lista."
+  },
+  {
+   "name": "past the bottom edge",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "signature",
+      "x": 0,
+      "y": 23,
+      "w": 12,
+      "h": 2
+     }
+    ]
+   },
+   "message": "Blok izlazi van lista."
+  },
+  {
+   "name": "negative x",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "signature",
+      "x": -1,
+      "y": 22,
+      "w": 12,
+      "h": 2
+     }
+    ]
+   },
+   "message": "Blok izlazi van lista."
+  },
+  {
+   "name": "zero width",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "signature",
+      "x": 0,
+      "y": 22,
+      "w": 0,
+      "h": 2
+     }
+    ]
+   },
+   "message": "Blok izlazi van lista."
+  },
+  {
+   "name": "overlap",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "signature",
+      "x": 0,
+      "y": 21,
+      "w": 12,
+      "h": 2
+     }
+    ]
+   },
+   "message": "Blokovi u rasporedu naloga se preklapaju."
+  },
+  {
+   "name": "below minimum",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 1,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "signature",
+      "x": 0,
+      "y": 22,
+      "w": 12,
+      "h": 2
+     }
+    ]
+   },
+   "message": "Blok je manji od najmanje dozvoljene veličine."
+  },
+  {
+   "name": "required missing",
+   "layout": {
+    "version": 1,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "signature",
+      "x": 0,
+      "y": 22,
+      "w": 12,
+      "h": 2
+     }
+    ]
+   },
+   "message": "U rasporedu naloga nedostaje obavezan blok."
+  },
+  {
+   "name": "wrong version",
+   "layout": {
+    "version": 2,
+    "blocks": [
+     {
+      "id": "client",
+      "x": 0,
+      "y": 0,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "issueDate",
+      "x": 9,
+      "y": 0,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "completionDate",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 1
+     },
+     {
+      "id": "description",
+      "x": 0,
+      "y": 2,
+      "w": 12,
+      "h": 3
+     },
+     {
+      "id": "items",
+      "x": 0,
+      "y": 5,
+      "w": 9,
+      "h": 11
+     },
+     {
+      "id": "parcels",
+      "x": 9,
+      "y": 5,
+      "w": 3,
+      "h": 2
+     },
+     {
+      "id": "finishing",
+      "x": 9,
+      "y": 7,
+      "w": 3,
+      "h": 5
+     },
+     {
+      "id": "delivery",
+      "x": 9,
+      "y": 12,
+      "w": 3,
+      "h": 10
+     },
+     {
+      "id": "billing",
+      "x": 0,
+      "y": 16,
+      "w": 9,
+      "h": 2
+     },
+     {
+      "id": "note",
+      "x": 0,
+      "y": 18,
+      "w": 4,
+      "h": 4
+     },
+     {
+      "id": "shippingAddress",
+      "x": 4,
+      "y": 18,
+      "w": 5,
+      "h": 4
+     },
+     {
+      "id": "signature",
+      "x": 0,
+      "y": 22,
+      "w": 12,
+      "h": 2
+     }
+    ]
+   },
+   "message": "Nepoznata verzija rasporeda naloga."
+  },
+  {
+   "name": "no blocks",
+   "layout": {
+    "version": 1,
+    "blocks": []
+   },
+   "message": "U rasporedu naloga nedostaje obavezan blok."
+  }
+ ]
+}
