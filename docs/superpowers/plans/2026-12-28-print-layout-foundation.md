@@ -52,7 +52,7 @@ Steps 2 (the editor, replacing the "PDF sections" card) and 3 (continuation-page
 
 Minimum sizes (w x h): client 4x2, issueDate 2x1, completionDate 2x1, description 4x2, items 6x4, billing 3x2, finishing 2x2, parcels 2x2, delivery 3x4, note 3x2, shippingAddress 3x2, signature 3x1.
 
-Default layout (`id x y w h`): client 0 0 9 2 · issueDate 9 0 3 1 · completionDate 9 1 3 1 · description 0 2 12 3 · items 0 5 9 11 · parcels 9 5 3 2 · finishing 9 7 3 5 · delivery 9 12 3 10 · billing 0 16 9 2 · note 0 18 4 4 · shippingAddress 4 18 5 4 · signature 0 22 12 2.
+Default layout (`id x y w h`): client 0 0 9 2 · issueDate 9 0 3 1 · completionDate 9 1 3 1 · description 0 2 12 3 · items 0 5 9 10 · parcels 9 5 3 5 · finishing 9 10 3 4 · delivery 9 14 3 8 · billing 0 15 9 3 · note 0 18 4 4 · shippingAddress 4 18 5 4 · signature 0 22 12 2.
 
 Messages: unknown id `Raspored naloga sadrži nepoznat blok.`; duplicate `Blok se u rasporedu naloga pojavljuje dva puta.`; out of grid `Blok izlazi van lista.`; overlap `Blokovi u rasporedu naloga se preklapaju.`; below minimum `Blok je manji od najmanje dozvoljene veličine.`; required missing `U rasporedu naloga nedostaje obavezan blok.`; wrong version `Nepoznata verzija rasporeda naloga.`
 
@@ -99,7 +99,7 @@ Grid CSS decisions: `.work-order-print-grid { display: grid; grid-template-colum
 
 Fit script: in grid mode run the shrink loop for every `.work-order-print-block` that has a `[data-print-fit]` child (block is the panel), then the existing `splitItems` with the `items` block as panel.
 
-- [ ] **Step 1:** Tests: `TestGridLayoutPlacesBlocks` (default layout: every block id present once with the expected inline style, e.g. `data-block="items" style="grid-column: 1 / span 9; grid-row: 6 / span 11"`); `TestGridLayoutOmitsAbsentBlocks` (no `delivery` block -> no `data-block="delivery"`, checklist labels absent); `TestGridLayoutEmptyOptionalBlocks` (order without parcels/finishing/address still has those three boxes with labels `PAKETI`, `DORADA`, `ADRESA ZA DOSTAVU:`); `TestNilLayoutKeepsLegacyMarkup` (no `work-order-print-grid` in output, `work-order-print-body` present); `TestGridBlocksDoNotOverflowNeighbors` (chromedp, like the existing PDF tests: a 3000-character Dorada in a 2x2 block; evaluate `getBoundingClientRect` of every block and assert none exceeds its grid cell rect and the sheet stays one page).
+- [ ] **Step 1:** Tests: `TestGridLayoutPlacesBlocks` (default layout: every block id present once with the expected inline style, e.g. `data-block="items" style="grid-column: 1 / span 9; grid-row: 6 / span 10"`); `TestGridLayoutOmitsAbsentBlocks` (no `delivery` block -> no `data-block="delivery"`, checklist labels absent); `TestGridLayoutEmptyOptionalBlocks` (order without parcels/finishing/address still has those three boxes with labels `PAKETI`, `DORADA`, `ADRESA ZA DOSTAVU:`); `TestNilLayoutKeepsLegacyMarkup` (no `work-order-print-grid` in output, `work-order-print-body` present); `TestGridBlocksDoNotOverflowNeighbors` (chromedp, like the existing PDF tests: a 3000-character Dorada in a 2x2 block; evaluate `getBoundingClientRect` of every block and assert none exceeds its grid cell rect and the sheet stays one page).
 - [ ] **Step 2:** `go test ./internal/reports -run Grid` — FAIL.
 - [ ] **Step 3:** Implement: `printData.Grid []gridBlock{ ID, Style string }` built from the layout; `{{if .Grid}}` grid branch using `{{define "block-<id>"}}` templates; CSS section; script branch.
 - [ ] **Step 4:** `go test ./internal/reports` — PASS, existing tests unchanged.
@@ -117,7 +117,7 @@ Fit script: in grid mode run the shrink loop for every `.work-order-print-block`
 - `PRINT_LAYOUT_COLUMNS`, `PRINT_LAYOUT_ROWS`, `PRINT_LAYOUT_SPECS`, `defaultPrintLayout()`, `validatePrintLayout(layout): string | null` (same messages), `normalizePrintLayout(layout)`, `printLayoutHas(layout, id)`, `printBlockStyle(block): { gridColumn: string; gridRow: string }`, `derivePdfSections(layout, current): PDFSections`.
 - `useOrganization().printLayout` and `setPrintLayout`.
 
-- [ ] **Step 1:** `print-layout.test.ts` reads `iris-api/testdata/print_layout_cases.json` from disk (`node:fs`, path from `import.meta.url`): default equals `defaultPrintLayout()`; every valid/invalid case matches, messages included; `printBlockStyle({x:0,y:5,w:9,h:11})` is `{ gridColumn: "1 / span 9", gridRow: "6 / span 11" }`; `derivePdfSections` mirrors Task 2's rule. Fixture-api test: update with a layout stores it and derives flags; `printLayout: null` clears; invalid rejects with the message.
+- [ ] **Step 1:** `print-layout.test.ts` reads `iris-api/testdata/print_layout_cases.json` from disk (`node:fs`, path from `import.meta.url`): default equals `defaultPrintLayout()`; every valid/invalid case matches, messages included; `printBlockStyle({x:0,y:5,w:9,h:10})` is `{ gridColumn: "1 / span 9", gridRow: "6 / span 10" }`; `derivePdfSections` mirrors Task 2's rule. Fixture-api test: update with a layout stores it and derives flags; `printLayout: null` clears; invalid rejects with the message.
 - [ ] **Step 2:** `npx vitest run src/lib/print-layout.test.ts` — FAIL.
 - [ ] **Step 3:** Implement the module, the types, fixture mode, context wiring.
 - [ ] **Step 4:** `npx tsc -b --noEmit && npx vitest run src/lib` — PASS.
