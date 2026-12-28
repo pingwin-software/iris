@@ -2,6 +2,20 @@
 
 All notable changes to Iris. Generated from `.changeset/` files on merge to main; do not edit released entries by hand.
 
+## 2.31.0 — 2026-12-28
+
+### Minor
+
+- Work orders print as typed instead of all capitals (the client name stays in capitals): the description, finishing, note, delivery address and item name fields get a small formatting bar for bold and upper/lower case, a new Finishing (Dorada) field prints in its own box under the packages, and the printed order uses slightly smaller type.
+- Organizations can store a layout for the printed work order (groundwork for the layout editor); printouts are unchanged until one is saved.
+- Admins can arrange the printed work order themselves: Settings -> Izgled naloga opens the real sheet, where blocks are dragged, resized and switched off, with undo and a way back to the built-in layout. It replaces the list of PDF sections.
+- On a work order printed from an organization's own layout, content that does not fit its block is no longer cut: the block says that it continues and the whole content prints on the next page. Printing the order page from the browser no longer includes the app's top bar.
+
+### Patch
+
+- A long delivery checklist on the printed work order no longer cuts its labels: rows keep the height of their text and the list shrinks as a whole.
+- The printed work order draws the ticks in its boxes instead of typing a letter, so they sit in the middle at every size, and the document type boxes are small squares like the delivery list's instead of boxes as wide as a line. Printing an order from its page moves Stavke that do not fit to the next page instead of cutting them. The layout editor outlines the blocks, keeps the keyboard focus when a block is switched off, and a warning leads to its block.
+
 ## 2.30.4 — 2026-11-25
 
 ### Patch
