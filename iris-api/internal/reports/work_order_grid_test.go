@@ -562,6 +562,8 @@ const marksReportJS = `(() => {
       kind: box.className,
       text: box.textContent.trim(),
       drawn: !!cross,
+      w: round(b.width),
+      h: round(b.height),
       dx: c ? round((c.left + c.right) / 2 - (b.left + b.right) / 2) : 0,
       dy: c ? round((c.top + c.bottom) / 2 - (b.top + b.bottom) / 2) : 0,
       inside: c ? c.top >= b.top + 1 && c.bottom <= b.bottom - 1 && c.left >= b.left + 1 && c.right <= b.right - 1 : true,
@@ -603,6 +605,8 @@ func TestCheckedMarksAreDrawnInTheMiddle(t *testing.T) {
 			Kind   string  `json:"kind"`
 			Text   string  `json:"text"`
 			Drawn  bool    `json:"drawn"`
+			W      float64 `json:"w"`
+			H      float64 `json:"h"`
 			DX     float64 `json:"dx"`
 			DY     float64 `json:"dy"`
 			Inside bool    `json:"inside"`
@@ -612,6 +616,11 @@ func TestCheckedMarksAreDrawnInTheMiddle(t *testing.T) {
 		for _, mark := range marks {
 			if mark.Text != "" {
 				t.Errorf("%s: %s holds the text %q", name, mark.Kind, mark.Text)
+			}
+			// Every box is a small square, the document type ones too: a
+			// tick does not need a box as wide as a line.
+			if math.Abs(mark.W-mark.H) > 0.5 || mark.W > 32 {
+				t.Errorf("%s: %s is %v x %v, want a small square", name, mark.Kind, mark.W, mark.H)
 			}
 			if !mark.Drawn {
 				continue

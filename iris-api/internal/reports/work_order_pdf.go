@@ -942,7 +942,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
 
     .work-order-print-billing-box {
       display: grid;
-      grid-template-columns: 50mm 55mm;
+      grid-template-columns: 50mm auto;
       align-content: center;
       justify-content: start;
       flex: 0 0 auto;
@@ -963,14 +963,17 @@ const htmlTemplateStr = `<!DOCTYPE html>
       align-items: center;
     }
 
+    /* The box of a document type: a small square like the delivery list's, not a
+       box as wide as a line. */
     .work-order-print-mark {
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 5.5mm;
+      width: 5.5mm;
+      height: 5.5mm;
       margin: 0.5mm 0;
       border: 1px solid #000;
-      font-size: 20px;
+      font-size: 16px;
     }
 
     .work-order-print-notes-row {
@@ -1252,7 +1255,7 @@ const htmlTemplateStr = `<!DOCTYPE html>
     .work-order-print-block-billing .work-order-print-block-content {
       display: grid;
       flex: 1 1 auto;
-      grid-template-columns: auto minmax(8mm, 55mm);
+      grid-template-columns: auto auto;
       align-content: center;
       justify-content: start;
       column-gap: 5mm;
@@ -1264,9 +1267,10 @@ const htmlTemplateStr = `<!DOCTYPE html>
     }
 
     .work-order-print-block .work-order-print-mark {
-      min-height: 1.15em;
+      width: 1.3em;
+      height: 1.3em;
       margin: 0.1em 0;
-      font-size: 1.1em;
+      font-size: 1em;
     }
 
     .work-order-print-block-finishing .work-order-print-block-content {
