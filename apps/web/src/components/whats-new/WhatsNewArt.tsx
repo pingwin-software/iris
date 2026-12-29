@@ -1,4 +1,5 @@
 import type { WhatsNewId } from "@/lib/whats-new";
+import { SantaHat } from "@/components/holiday/SantaHat";
 import "@/components/home/feature-scenes.css";
 
 /**
@@ -16,6 +17,29 @@ type Effect = "grow-x" | "grow-y" | "fade" | "fade-out" | "pop" | "draw" | "slid
 function fx(effect: Effect, at: number): string {
   return `hs-fx-${effect} hs-at-${at}`;
 }
+
+const BULBS = ["#e5484d", "#f5b83d", "#30a46c", "#4c8df6"];
+
+/** Holiday decorations: the string of lights comes on, it snows, and the flower gets its hat. */
+const holiday = (
+  <>
+    <rect className="hs-card" x="16" y="8" width="208" height="80" rx="2" />
+    <path className="hs-line" fill="none" d="M16 9 Q42 21 68 9 Q94 21 120 9 Q146 21 172 9 Q198 21 224 9" />
+    {[29, 55, 81, 107, 133, 159, 185, 211].map((x, i) => (
+      <ellipse key={x} className={fx("pop", 5 + (i % 4) * 5)} cx={x} cy="18" rx="3" ry="4.2" fill={BULBS[i % 4]} />
+    ))}
+    {[[40, 40], [62, 66], [84, 46], [156, 44], [178, 70], [202, 48], [50, 80], [190, 34]].map(([x, y], i) => (
+      <circle key={x} className={fx("drop", 20 + (i % 4) * 10)} cx={x} cy={y} r="2.2" fill="#a9c3da" />
+    ))}
+    <g fill="none" strokeWidth="2.2" strokeLinecap="round" transform="translate(94 36) scale(1.08)">
+      <path className="hs-line" d="M24 30V44M24 29C18 26 13 27 10 33M24 29C30 26 35 27 38 33" />
+      <path className="hs-acc-line" d="M24 29C19 23 19 13 24 7C29 13 29 23 24 29Z" />
+    </g>
+    <g className={fx("drop", 55)}>
+      <SantaHat transform="translate(120 45) rotate(10) scale(0.6)" />
+    </g>
+  </>
+);
 
 /** The dialog itself: a bell rings and a little card with a demo pops up. */
 const whatsNew = (
@@ -296,6 +320,7 @@ const orderFormatting = (
 );
 
 const SCENES: Record<WhatsNewId, React.JSX.Element> = {
+  holiday,
   printLayout,
   orderFormatting,
   longOrderPrint,

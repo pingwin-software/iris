@@ -935,7 +935,7 @@ function AdminChapter(): React.JSX.Element {
     <>
       <P>
         Ovo poglavlje je za administratore. Operateri u Podešavanjima vide samo lična
-        podešavanja (jezik, tema, veličina teksta, gustina liste), koja važe samo za njihov
+        podešavanja (jezik, tema, praznični ukrasi u sezoni, veličina teksta, gustina liste), koja važe samo za njihov
         uređaj.
       </P>
       <Figure caption="Tri nivoa podešavanja. Levo menja svako za sebe, u sredini administrator za celu firmu, a desno administrator platforme, van vaše firme.">
