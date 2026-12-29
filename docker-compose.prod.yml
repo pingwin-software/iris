@@ -119,21 +119,20 @@ services:
       # `docker compose down -v` would delete it.
       - iris_sqlite_data:/data
     healthcheck:
-      # frontend waits on this check before it starts, so the interval is the
-      # floor on deploy downtime: at 30s a recreate blacked the site out for
-      # half a minute even though the API was up in well under a second. It is
-      # also pure latency — the API is serving before Docker asks — so it is
-      # polled at 1s. Measured on deploy run 35, at 2s the gate took 5.6s of
-      # the 5.9s the site spent unreachable; the rest is the container start
-      # itself. What matters is that the total stays inside the window Caddy
-      # retries across (Caddyfile), or a deploy shows up as 502s. The check is
-      # a local wget against an in-process handler, so polling it this often
-      # costs nothing.
+      # frontend waits on this check before it starts, so the delay before the
+      # first probe is the floor on deploy downtime, and the total has to stay
+      # inside the window Caddy retries across (Caddyfile) or a deploy shows up
+      # as 502s. During start_period Docker probes every start_interval, NOT
+      # every interval, and start_interval defaults to 5s: without it every
+      # deploy waited 5.5s here whatever interval said. The check is a local
+      # wget against an in-process handler, so polling it this often costs
+      # nothing. start_interval needs Docker Engine 25+.
       test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:8080/healthz"]
       interval: 1s
       timeout: 2s
       retries: 5
       start_period: 30s
+      start_interval: 1s
 
   frontend:
     image: "ghcr.io/pingwin-software/iris-frontend:${IRIS_IMAGE_TAG:-latest}"
