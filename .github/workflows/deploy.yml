@@ -85,7 +85,19 @@ jobs:
             # container start rather than a full teardown; Caddy retries across
             # it (see Caddyfile). The named volume iris_sqlite_data is not
             # touched either way.
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            #
+            # nginx goes first, while the backend is still there to finish the
+            # requests in flight. Left to `up`, the backend is stopped under a
+            # running nginx, which then answers 502 itself (Caddy only retries
+            # refused connections, not 502 answers) and can sit out Docker's
+            # whole 10s stop timeout. That made one deploy take 18s, far past
+            # the 7s Caddy retries for. -t 2 bounds the drain.
+            docker compose -f docker-compose.prod.yml stop -t 2 frontend
+            if ! docker compose -f docker-compose.prod.yml up -d --remove-orphans; then
+              echo "up failed; starting the frontend so it is not left stopped"
+              docker compose -f docker-compose.prod.yml up -d --no-deps frontend || true
+              exit 1
+            fi
 
             echo "▶ Waiting for the backend to report healthy..."
             for i in $(seq 1 30); do
