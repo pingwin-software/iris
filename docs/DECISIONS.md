@@ -384,4 +384,18 @@ This document records the project-level architectural decisions (ADRs) that shap
 
 ---
 
-*Last verified against the checked-in repository state on 2026-12-28.*
+## D-032: Native Windows installers for on-premises servers
+- **Status**: `accepted`. Design: `docs/superpowers/specs/2026-12-29-windows-installers-design.md`; runbook: `deploy/windows/README.md`.
+- **Context**: The on-premises stacks need Docker Desktop with a signed-in user, or a Linux VM. A shop with a new Windows Server wants an installer, and its PCs should open Iris without anyone typing addresses.
+- **Decision**:
+  - `IrisServer-Setup.exe` (Inno Setup) installs PostgreSQL 16 and the ordinary `cmd/server` binary as Windows services. The binary serves the web build and the API under `/api` itself (`IRIS_WEB_DIR` + `IRIS_API_PREFIX`), so there is no nginx.
+  - PostgreSQL rather than SQLite, so moving from the hosted system is a `pg_dump` / `pg_restore`. A restore loads into a separate database and is swapped in only on success.
+  - `IrisKlijent-Setup.exe` only creates a browser app-mode shortcut to `http://<server>/login/<slug>`. No Electron (every PC would need updates) and no PWA (browsers require https to install one).
+- **Consequences**:
+  - Updates are manual: run a newer installer. The installers are unsigned, so SmartScreen warns.
+  - The organization in the shortcut is a convenience, not an access restriction.
+  - `frontend/nginx.conf` and `internal/api/web_host.go` hold the same path and caching rules; change them together.
+
+---
+
+*Last verified against the checked-in repository state on 2026-12-29.*

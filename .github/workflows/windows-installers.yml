@@ -1,0 +1,153 @@
+name: Windows installers
+
+# Builds IrisServer-Setup.exe and IrisKlijent-Setup.exe (deploy/windows) and
+# proves them on a real Windows Server: install, move a PostgreSQL dump made on
+# Linux, sign in, print, back up, update, uninstall. The tested installers are
+# the "iris-windows" artifact of the run. Start it by hand ("Run workflow") on
+# main to get installers of the current release.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "deploy/windows/**"
+      - "iris-api/**"
+      - ".github/workflows/windows-installers.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installers-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The demo organization's sign-in inside the throwaway CI database.
+  IRIS_DEMO_ADMIN_PASSWORD: ci-only-admin-password
+  IRIS_DEMO_OPERATOR_PASSWORD: ci-only-operator-password
+  # Same version as deploy/docker-compose.yml.
+  POSTGRES_VERSION: "16.15"
+
+jobs:
+  # A database like the hosted one: same image, encoding and pg_dump command.
+  linux-dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      orders: ${{ steps.dump.outputs.orders }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: iris-api/go.mod
+          cache-dependency-path: iris-api/go.sum
+      - name: Seed and dump
+        id: dump
+        working-directory: iris-api
+        env:
+          IRIS_ENV: production
+          DATABASE_URL: postgres://iris:iris@127.0.0.1:5432/iris?sslmode=disable
+        run: |
+          docker run -d --name db -p 5432:5432 -e POSTGRES_USER=iris -e POSTGRES_PASSWORD=iris -e POSTGRES_DB=iris \
+            -e POSTGRES_INITDB_ARGS="--encoding=UTF8 --locale=C.UTF-8" "postgres:${POSTGRES_VERSION}"
+          for _ in $(seq 60); do docker exec db pg_isready -h 127.0.0.1 -U iris -q && break; sleep 1; done
+          go run ./cmd/irisctl seed-demo
+          docker exec db pg_dump -U iris -d iris --format=custom > "${RUNNER_TEMP}/iris-cutover.dump"
+          echo "orders=$(docker exec db psql -U iris -d iris -Atc 'select count(*) from work_orders')" >> "${GITHUB_OUTPUT}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-dump
+          path: ${{ runner.temp }}/iris-cutover.dump
+          retention-days: 1
+
+  installers:
+    needs: linux-dump
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: iris-api/go.mod
+          cache-dependency-path: iris-api/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-dump
+          path: ${{ runner.temp }}
+
+      - name: Build the web app
+        working-directory: apps/web
+        env:
+          VITE_IRIS_API_BASE_URL: /api
+          VITE_SENTRY_DSN: ${{ secrets.SENTRY_DSN_FRONTEND }}
+          VITE_SENTRY_RELEASE: ${{ github.sha }}
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit 1 }
+          npm run build
+
+      - name: Build the server
+        working-directory: iris-api
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          $version = (Get-Content ../VERSION).Trim()
+          $package = "github.com/LosBobes/iris/iris-api/internal/buildinfo"
+          $ldflags = "-s -w -X $package.Version=$version -X $package.Commit=${{ github.sha }}"
+          go test ./cmd/server
+          if ($LASTEXITCODE) { exit 1 }
+          go build -trimpath -ldflags $ldflags -o ../deploy/windows/stage/iris-server.exe ./cmd/server
+          if ($LASTEXITCODE) { exit 1 }
+          go build -trimpath -ldflags $ldflags -o ../deploy/windows/stage/irisctl.exe ./cmd/irisctl
+
+      - name: Fetch PostgreSQL and the Visual C++ runtime
+        working-directory: deploy/windows
+        run: |
+          $ProgressPreference = "SilentlyContinue"
+          Invoke-WebRequest "https://get.enterprisedb.com/postgresql/postgresql-$env:POSTGRES_VERSION-1-windows-x64-binaries.zip" -OutFile $env:RUNNER_TEMP/pg.zip
+          Expand-Archive $env:RUNNER_TEMP/pg.zip $env:RUNNER_TEMP/pg
+          New-Item -ItemType Directory -Force stage/pgsql | Out-Null
+          foreach ($dir in "bin", "lib", "share") { Copy-Item -Recurse "$env:RUNNER_TEMP/pg/pgsql/$dir" stage/pgsql/ }
+          Invoke-WebRequest "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile stage/vc_redist.x64.exe
+          $signature = Get-AuthenticodeSignature stage/vc_redist.x64.exe
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft Corporation") { throw "vc_redist is not signed by Microsoft" }
+
+      - name: Build the installers
+        working-directory: deploy/windows
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          $version = (Get-Content ../../VERSION).Trim()
+          & $iscc /Qp "/DAppVersion=$version" client.iss
+          if ($LASTEXITCODE) { exit 1 }
+          # The server offers the client installer for download.
+          Copy-Item -Recurse ../../apps/web/dist stage/web
+          Copy-Item out/IrisKlijent-Setup.exe stage/web/
+          & $iscc /Qp "/DAppVersion=$version" server.iss
+
+      - name: Install, move the data, print, back up, update
+        shell: powershell
+        run: |
+          ./deploy/windows/test-install.ps1 -DumpFile "$env:RUNNER_TEMP\iris-cutover.dump" `
+            -AdminPassword $env:IRIS_DEMO_ADMIN_PASSWORD -ExpectedOrders ${{ needs.linux-dump.outputs.orders }}
+
+      - name: Logs
+        if: failure()
+        shell: powershell
+        run: |
+          foreach ($file in "C:\ProgramData\Iris\setup.log", "C:\ProgramData\Iris\logs\*", "C:\ProgramData\Iris\pgdata\log\*", "C:\iris-installer.log") {
+            Get-ChildItem $file -ErrorAction SilentlyContinue | ForEach-Object { "===== $_"; Get-Content $_ -Tail 80 }
+          }
+          Get-WinEvent -FilterHashtable @{ LogName = "System"; ProviderName = "Service Control Manager"; Level = 2 } -MaxEvents 10 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iris-windows
+          path: deploy/windows/out/*.exe
+          compression-level: 0
+          retention-days: 30

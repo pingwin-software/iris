@@ -241,7 +241,12 @@ novo". `lib/whats-new.test.ts` checks ids, order, both languages and audiences.
   `IRIS_SESSION_SECRET` is unused (ignored if set). Cookies are `Secure` in
   production unless `IRIS_SECURE_COOKIES=false` (plain-http LAN installs: the
   on-premises stacks: Docker Desktop in `deploy/README.md`, Hyper-V VM in
-  `deploy/VM.md`).
+  `deploy/VM.md`, native Windows installers in `deploy/windows/`).
+- **Windows installers** (D-032, `deploy/windows/README.md`): `cmd/server` also runs as a
+  Windows service (`-env <file>`, `IRIS_LOG_FILE`) and, with `IRIS_WEB_DIR` + `IRIS_API_PREFIX`,
+  serves the web app itself. `internal/api/web_host.go` and `frontend/nginx.conf` hold the same
+  routing and caching rules: change both. The `windows-installers.yml` workflow builds the
+  installers and rehearses the data move on Windows Server.
 - **Multi-tenancy:** login takes `{ orgSlug, username, password }`; store queries
   are scoped by the tenant resolved from the session (`tenantFromContext`), and a
   missing tenant returns `ErrNoTenant`. `irisctl create-user` / `import-csv --apply`

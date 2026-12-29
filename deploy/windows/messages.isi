@@ -1,0 +1,31 @@
+﻿; Serbian (Latin) wording for the wizard; Inno Setup ships no Serbian file.
+[Messages]
+SetupAppTitle=Instalacija
+SetupWindowTitle=Instalacija: %1
+ButtonNext=&Dalje >
+ButtonBack=< &Nazad
+ButtonInstall=&Instaliraj
+ButtonCancel=Otkaži
+ButtonFinish=&Završi
+ButtonOK=U redu
+ButtonYes=&Da
+ButtonNo=&Ne
+ButtonBrowse=&Pronađi...
+ButtonWizardBrowse=P&ronađi...
+WelcomeLabel1=Dobro došli u instalaciju programa [name]
+WelcomeLabel2=Biće instaliran [name/ver].%n%nKliknite Dalje za nastavak.
+WizardReady=Spremno za instalaciju
+ReadyLabel1=Sve je spremno za instalaciju programa [name].
+ReadyLabel2a=Kliknite Instaliraj za početak ili Nazad ako želite nešto da promenite.
+ReadyLabel2b=Kliknite Instaliraj za početak.
+WizardPreparing=Priprema
+PreparingDesc=Priprema se instalacija programa [name].
+WizardInstalling=Instalacija u toku
+InstallingLabel=Sačekajte dok se [name] instalira.
+FinishedHeadingLabel=Instalacija je završena
+FinishedLabelNoIcons=[name] je instaliran.
+FinishedLabel=[name] je instaliran.
+ClickFinish=Kliknite Završi za izlaz.
+ExitSetupTitle=Prekid instalacije
+ExitSetupMessage=Instalacija nije završena. Želite li da izađete?
+ConfirmUninstall=Želite li da uklonite program %1?

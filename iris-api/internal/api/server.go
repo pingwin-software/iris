@@ -59,6 +59,10 @@ type Config struct {
 	// AllowedOrigins, grants credentialed CORS to any http://localhost:* page.
 	Production bool
 	WebDir     string
+	// APIPrefix (IRIS_API_PREFIX, e.g. "/api"), together with WebDir, makes
+	// this process do nginx's job as well: the API answers under the prefix
+	// and every other path is the web app. See web_host.go.
+	APIPrefix string
 	// Operator console session (see platform.go): a separate cookie with a
 	// fixed lifetime (8 h by default) that never slides, because it can read
 	// usage across every organization.
@@ -308,6 +312,9 @@ func (s *Server) Routes() http.Handler {
 	})
 
 	if s.config.WebDir != "" {
+		if prefix := normalizeAPIPrefix(s.config.APIPrefix); prefix != "" {
+			return s.hostWebAndAPI(prefix, r)
+		}
 		r.NotFound(s.handleWebFallback)
 	}
 
@@ -1074,7 +1081,8 @@ func (s *Server) handlePublicWorkOrderStatus(w http.ResponseWriter, r *http.Requ
 }
 
 func (s *Server) serveWebIfHTML(w http.ResponseWriter, r *http.Request) bool {
-	if s.config.WebDir == "" || !wantsHTML(r) {
+	// Under an API prefix pages and API routes never share a path.
+	if s.config.WebDir == "" || normalizeAPIPrefix(s.config.APIPrefix) != "" || !wantsHTML(r) {
 		return false
 	}
 	s.handleWebFallback(w, r)
@@ -1091,6 +1099,11 @@ func wantsHTML(r *http.Request) bool {
 // text/plain when WebDir hosts the SPA.
 func init() {
 	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
+	// Windows takes types from the registry, where other programs may have
+	// mapped .js to text/plain; browsers refuse module scripts served as that.
+	_ = mime.AddExtensionType(".js", "text/javascript; charset=utf-8")
+	_ = mime.AddExtensionType(".css", "text/css; charset=utf-8")
+	_ = mime.AddExtensionType(".svg", "image/svg+xml")
 }
 
 func (s *Server) handleWebFallback(w http.ResponseWriter, r *http.Request) {
@@ -1099,22 +1112,40 @@ func (s *Server) handleWebFallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cleanPath := filepath.Clean(strings.TrimPrefix(r.URL.Path, "/"))
-	if cleanPath == "." {
-		cleanPath = "index.html"
-	}
-	// Reject paths that escape WebDir (e.g. encoded "../" segments survive
-	// chi routing and would otherwise reach the filesystem).
-	if cleanPath == ".." || strings.HasPrefix(cleanPath, ".."+string(filepath.Separator)) {
+	filePath, ok := s.webFilePath(r.URL.Path)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	filePath := filepath.Join(s.config.WebDir, cleanPath)
 	if info, err := os.Stat(filePath); err == nil && !info.IsDir() {
 		http.ServeFile(w, r, filePath)
 		return
 	}
 	http.ServeFile(w, r, filepath.Join(s.config.WebDir, "index.html"))
+}
+
+// webFilePath maps a URL path into WebDir. ok is false for paths that escape
+// it (e.g. encoded "../" segments survive chi routing and would otherwise
+// reach the filesystem); IsLocal also refuses Windows drive letters,
+// backslash traversal and reserved device names.
+func (s *Server) webFilePath(urlPath string) (string, bool) {
+	cleanPath := filepath.Clean(strings.TrimPrefix(urlPath, "/"))
+	if cleanPath == "." {
+		cleanPath = "index.html"
+	}
+	if !filepath.IsLocal(cleanPath) {
+		return "", false
+	}
+	return filepath.Join(s.config.WebDir, cleanPath), true
+}
+
+func (s *Server) webFileExists(urlPath string) bool {
+	filePath, ok := s.webFilePath(urlPath)
+	if !ok {
+		return false
+	}
+	info, err := os.Stat(filePath)
+	return err == nil && !info.IsDir()
 }
 
 // maxJSONBodyBytes caps request bodies so a single client cannot exhaust
