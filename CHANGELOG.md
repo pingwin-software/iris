@@ -2,6 +2,12 @@
 
 All notable changes to Iris. Generated from `.changeset/` files on merge to main; do not edit released entries by hand.
 
+## 2.33.1 — 2026-12-29
+
+### Patch
+
+- Deploys no longer cause a burst of 502 errors: the web server is drained before the API restarts, and the API health check no longer waits 5 seconds.
+
 ## 2.33.0 — 2026-12-29
 
 ### Minor
