@@ -128,6 +128,11 @@ vars and must not be committed.
   i18n), inline SVG diagrams in `diagrams.tsx` built from `diagram-kit.tsx` (theme CSS variables, no
   palette of their own), searchable `Glossary.tsx`. When a feature changes behavior users see, update its
   chapter, diagram and glossary entry in the same PR.
+- **Holiday decorations** (`lib/holiday.ts`, `components/holiday/`): 24 December through 14 January by the
+  device's clock, a Santa hat on `IrisMark` where it is `festive` (the app shell and the organization picker, never
+  a public page), lights along the top of the shell, snow behind the sign-in and one flurry per page load. Never
+  printed, no snow under reduced motion; the switch (`HolidaySetting`, `iris.holidayDecorations`) is in the Theme card
+  in season only. To see it out of season, change the device's date.
 - Forms: `react-hook-form` + `zod` (`src/lib/work-orders/validation.ts`).
 - Visible UI text and messages in Serbian (`sr-Latn`); code/tests in English.
 - Dates: `YYYY-MM-DD` stored, `DD.MM.YYYY` displayed (`src/lib/i18n-date.ts`).

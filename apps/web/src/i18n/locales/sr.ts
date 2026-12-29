@@ -82,6 +82,8 @@ export const sr = {
       darkHint: 'Manje naprezanja oka',
       system: 'Sistemska',
       systemHint: 'Prati podešavanja uređaja',
+      holiday: 'Praznični ukrasi',
+      holidayHint: 'Važi samo na ovom uređaju, do 14. januara',
     },
     font: {
       title: 'Veličina teksta',
@@ -1702,6 +1704,10 @@ export const sr = {
     done: 'Gotovo',
     close: 'Zatvori',
     entries: {
+      holiday: {
+        title: 'Iris je okitila radionicu',
+        body: 'Cvet nosi kapu Deda Mraza, na vrhu ekrana svetle lampice, a kad otvorite Iris, padne i malo snega (ne mora da se čisti). Odštampani nalozi ostaju ozbiljni. Ukrasi se sami skidaju posle **srpske Nove godine**, 14. januara, i vraćaju se **24. decembra**. Ako Vam je i ovo previše praznika, u **Podešavanjima**, na kartici **Tema**, isključite **Praznične ukrase** na ovom uređaju.',
+      },
       printLayout: {
         title: 'Nalog sada rasporedite sami',
         body: 'U **Podešavanjima** je nova kartica **Izgled naloga**. Otvori se pravi list radnog naloga, pa blokove (klijent, stavke, dorada, napomena…) **prevlačite** gde vam odgovara, **razvlačite** za ivicu, a one koji vam ne trebaju isključite na **x**. List se puni vašim nalozima, pa i najdužim, da odmah vidite šta staje. Što ne stane u blok ne nestaje: na bloku piše **nastavak na sledećoj strani**, a tamo je odštampano celo. **Poništi** vraća korak unazad, a **Vrati na podrazumevano** ugrađeni izgled. Dok ne kliknete **Sačuvaj raspored**, na papiru se ništa ne menja. Mi smo svoj dizajn završili, vi ga slobodno popravite.',

@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { InstallAppSettings } from "@/components/settings/InstallAppSettings";
 import { LoginLogoSettings } from "@/components/settings/LoginLogoSettings";
 import { EnumValuesSettings } from "@/components/settings/EnumValuesSettings";
+import { HolidaySetting } from "@/components/holiday/Holiday";
 import { ListDensitySettings } from "@/components/settings/ListDensitySettings";
 import { OrganizationNameSettings } from "@/components/settings/OrganizationNameSettings";
 import { ProcessTemplatesSettings } from "@/components/settings/ProcessTemplatesSettings";
@@ -178,6 +179,7 @@ export function SettingsPage(): React.JSX.Element {
                 );
               })}
             </div>
+            <HolidaySetting />
           </section>
 
           <section className="max-w-2xl border border-border bg-card">

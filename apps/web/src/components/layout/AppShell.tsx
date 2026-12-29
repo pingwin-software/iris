@@ -26,6 +26,7 @@ import { useCostReviewCount } from "@/hooks/useCostReviewCount";
 import { useOrganization } from "@/hooks/useOrganization";
 import type { OrganizationModules } from "@/types/settings";
 import { IrisMark } from "@/components/brand/IrisMark";
+import { Flurry, HolidayLights } from "@/components/holiday/Holiday";
 import { ImpersonationBanner } from "./ImpersonationBanner";
 import { AnnouncementBanner } from "./AnnouncementBanner";
 import { UpdateBanner } from "./UpdateBanner";
@@ -196,7 +197,9 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
       <ImpersonationBanner />
       <AnnouncementBanner />
       <UpdateBanner />
+      <Flurry />
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+        <HolidayLights />
         {/* Always rendered on mobile (hidden on lg) so its opacity can transition
             both ways, fading in/out in step with the drawer's slide. */}
         <button
@@ -227,7 +230,7 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
             {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <div className="flex min-w-0 items-center gap-2.5 font-medium text-foreground">
-            <IrisMark className="h-8 w-8 shrink-0 text-foreground" aria-hidden />
+            <IrisMark className="h-8 w-8 shrink-0 text-foreground" aria-hidden festive />
             <div className="flex flex-col items-start text-left">
               <span className="text-[18px] font-semibold leading-none tracking-[-0.5px] whitespace-nowrap">
                 Iris
@@ -265,7 +268,7 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
             {/* Mobile drawer: the brand, which the drawer otherwise hides by
                 covering the top bar. */}
             <div className="flex min-w-0 items-center gap-2.5 py-1 font-medium text-foreground lg:hidden">
-              <IrisMark className="h-8 w-8 shrink-0 text-foreground" aria-hidden />
+              <IrisMark className="h-8 w-8 shrink-0 text-foreground" aria-hidden festive />
               <div className="flex flex-col items-start text-left">
                 <span className="text-[18px] font-semibold leading-none tracking-[-0.5px] whitespace-nowrap">
                   Iris
@@ -288,7 +291,7 @@ export function AppShell({ children }: AppShellProps): React.JSX.Element {
                   isSidebarCollapsed ? "lg:w-full lg:justify-center lg:gap-0" : "gap-2.5"
                 )}
               >
-                <IrisMark className="h-8 w-8 shrink-0 text-foreground" aria-hidden />
+                <IrisMark className="h-8 w-8 shrink-0 text-foreground" aria-hidden festive />
                 <div className={cn(
                   "flex flex-col items-start text-left transition-all duration-300 ease-[var(--iris-ease-out-decisive)]",
                   isSidebarCollapsed ? "lg:w-0 lg:opacity-0 lg:overflow-hidden lg:pointer-events-none" : "lg:w-auto lg:opacity-100"
