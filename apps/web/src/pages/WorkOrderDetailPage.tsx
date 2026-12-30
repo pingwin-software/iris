@@ -20,6 +20,7 @@ import {
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CancelWorkOrderDialog } from "@/components/WorkOrders/CancelWorkOrderDialog";
+import { CostEntryDialog } from "@/components/WorkOrders/CostEntryDialog";
 import { CompleteWorkOrderDialog } from "@/components/WorkOrders/CompleteWorkOrderDialog";
 import { DeleteWorkOrderDialog } from "@/components/WorkOrders/DeleteWorkOrderDialog";
 import { useAuth } from "@/hooks/useAuth";
@@ -39,8 +40,10 @@ import { OrderForecastLine } from "@/components/planning/OrderForecastLine";
 import { WorkOrderDescription } from "@/components/WorkOrders/WorkOrderDescription";
 import { WorkOrderPreviewPane } from "@/components/WorkOrders/WorkOrderPdfPreview";
 import { WorkOrderPrintSheet } from "@/components/WorkOrders/WorkOrderPrintSheet";
-import type { Customer, Location, WorkOrder } from "@/types/work-order";
+import type { Customer, InvoiceLineItemKind, Location, WorkOrder } from "@/types/work-order";
 import { formatActionError, reportUnexpectedError } from "@/lib/errors";
+import { collectUncostedRows } from "@/lib/work-orders/bulk-cost";
+import { specialItemPath } from "@/lib/special-items";
 import { lineMargin, workOrderMargin } from "@/lib/work-orders/margin";
 import { formatParcelSummary, formatPostageSummary } from "@/lib/work-orders/parcels";
 import {
@@ -150,6 +153,7 @@ function WorkOrderDetailPage(): React.JSX.Element {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [completeOpen, setCompleteOpen] = useState(false);
+  const [costOpen, setCostOpen] = useState(false);
   // Deleting is admin-only on the API; gate the button to match.
   const { currentUser } = useAuth();
   const isAdmin = currentUser.role === "admin";
@@ -306,58 +310,53 @@ function WorkOrderDetailPage(): React.JSX.Element {
       <div className="work-order-screen-root">
           <div className="flex items-stretch">
           <div className="min-w-0 flex-1">
-        <div className="animate-iris-enter border-b border-border px-10 pt-5 pb-6">
-          <div className="mb-2.5 flex items-center gap-1.5 text-[11px] text-[color:var(--iris-ink-mute)]">
-            <button
-              type="button"
-              onClick={() => navigate("/work-orders")}
-              className="iris-focusable iris-press group flex items-center gap-1 bg-transparent p-0 text-[color:var(--iris-ink-mute)] hover:text-foreground"
-            >
-              <ArrowLeft className="h-3 w-3 transition-transform duration-200 ease-out group-hover:-translate-x-0.5" />
-              {t("workOrders.list.title")}
-            </button>
-            <span className="text-[color:var(--iris-ink-faint)]">/</span>
-            <span className="tnum text-foreground">
-              {order?.orderNumber ?? "…"}
-            </span>
-          </div>
+        {/* The breadcrumb scrolls away; the order's number, client and actions
+            stay on top. */}
+        <div className="flex items-center gap-1.5 px-5 pt-4 text-[11px] text-[color:var(--iris-ink-mute)] sm:px-8">
+          <button
+            type="button"
+            onClick={() => navigate("/work-orders")}
+            className="iris-focusable iris-press group flex items-center gap-1 bg-transparent p-0 text-[color:var(--iris-ink-mute)] hover:text-foreground"
+          >
+            <ArrowLeft className="h-3 w-3 transition-transform duration-200 ease-out group-hover:-translate-x-0.5" />
+            {t("workOrders.list.title")}
+          </button>
+        </div>
 
-          {order && (
-            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-              <div className="min-w-0 flex-1 basis-80">
-                <div className="flex flex-wrap items-baseline gap-3.5">
-                  <div className="tnum text-[28px] font-normal tracking-[-0.5px] text-foreground">
+        {order && (
+          <>
+            <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border bg-background px-5 py-3 sm:px-8">
+              <div className="min-w-0 max-sm:basis-full sm:flex-1 sm:basis-80">
+                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+                  <h1 className="tnum text-[20px] font-normal tracking-[-0.4px] text-foreground">
                     {order.orderNumber}
-                  </div>
+                  </h1>
                   <IrisBadge status={order.status} />
                   {isAdmin && order.needsCostReview && (
-                    <span className="inline-flex items-center gap-1 border border-[color:var(--iris-accent)] bg-[color:var(--iris-accent)]/10 px-2 py-0.5 text-[11px] font-medium text-[color:var(--iris-accent)]">
+                    <button
+                      type="button"
+                      onClick={() => setCostOpen(true)}
+                      className="iris-focusable iris-press inline-flex items-center gap-1 border border-[color:var(--iris-accent)] bg-[color:var(--iris-accent)]/10 px-2 py-0.5 text-[11px] font-medium text-[color:var(--iris-accent)] hover:bg-[color:var(--iris-accent)]/20"
+                    >
                       <Coins className="h-3 w-3" />
                       {t("workOrders.list.needsCostReview")}
-                    </span>
+                    </button>
                   )}
                 </div>
-                {/* Client first, so it is never cut off; the opis posla
-                    below renders a typed product list as a list and keeps
-                    long text collapsed, instead of pushing the actions down. */}
-                <div className="mt-1 text-[14px] text-foreground">
+                <div className="mt-0.5 text-[13px] text-foreground max-sm:truncate">
                   {order.clientName}
                 </div>
-                <div className="mt-2">
-                  <WorkOrderDescription description={order.jobDescription} />
-                </div>
               </div>
-              {/* Actions: the status move and the everyday Izmeni / Štampaj
-                  stay visible; everything used less often (PDF download,
-                  public link, duplicate) and the destructive actions live in
-                  one "more" menu. On phones the status move spans the full
-                  width and the rest share one row of large touch targets. */}
-              <div className="grid w-full grid-cols-[1fr_1fr_auto] gap-2 max-sm:[&_button]:min-h-11 sm:flex sm:w-auto sm:items-center">
+              {/* The status move and the everyday Izmeni / Štampaj stay
+                  visible; everything used less often and the destructive
+                  actions live in one "more" menu. On phones Izmeni and Štampaj
+                  shrink to icons so the bar stays two rows high. */}
+              <div className="flex items-center gap-2 max-sm:w-full max-sm:[&_button]:min-h-11">
                 {primaryTransition && (
                   <button
                     type="button"
                     onClick={handleAdvanceStatus}
-                    className="iris-focusable iris-press col-span-3 flex items-center justify-center gap-1.5 border border-[color:var(--iris-accent)] bg-[color:var(--iris-accent)]/10 px-3.5 py-2 text-[12px] font-medium tracking-[0.3px] text-[color:var(--iris-accent)] hover:bg-[color:var(--iris-accent)]/20"
+                    className="iris-focusable iris-press flex items-center justify-center gap-1.5 border border-[color:var(--iris-accent)] bg-[color:var(--iris-accent)]/10 px-3.5 py-2 text-[12px] font-medium tracking-[0.3px] text-[color:var(--iris-accent)] hover:bg-[color:var(--iris-accent)]/20 max-sm:flex-1"
                   >
                     {t("workOrders.detail.moveTo")}{" "}
                     {getWorkOrderStatusLabel(primaryTransition)}
@@ -366,18 +365,24 @@ function WorkOrderDetailPage(): React.JSX.Element {
                 <button
                   type="button"
                   onClick={() => navigate(`/work-orders/${order.id}/edit`)}
+                  aria-label={t("common.edit")}
                   className="iris-focusable iris-press flex items-center justify-center gap-1.5 bg-foreground px-3.5 py-2 text-[12px] font-medium tracking-[0.3px] text-background hover:bg-foreground/90"
                 >
                   <Pencil className="h-3.5 w-3.5" />
-                  {t("common.edit")}
+                  <span className={primaryTransition ? "max-sm:hidden" : undefined}>
+                    {t("common.edit")}
+                  </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => void printWorkOrder(order)}
+                  aria-label={t("workOrders.detail.print")}
                   className="iris-focusable iris-press flex items-center justify-center gap-1.5 border border-border bg-card px-3.5 py-2 text-[12px] font-medium tracking-[0.3px] text-[color:var(--iris-ink-soft)] hover:bg-black/[0.02] hover:text-foreground"
                 >
                   <Printer className="h-3.5 w-3.5" />
-                  {t("workOrders.detail.print")}
+                  <span className={primaryTransition ? "max-sm:hidden" : undefined}>
+                    {t("workOrders.detail.print")}
+                  </span>
                 </button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -434,8 +439,15 @@ function WorkOrderDetailPage(): React.JSX.Element {
                 </DropdownMenu>
               </div>
             </div>
-          )}
-        </div>
+            {/* Renders a typed product list as a list and keeps long text
+                collapsed, instead of pushing the items down. */}
+            {order.jobDescription.trim() && (
+              <div className="border-b border-border px-5 py-3 sm:px-8">
+                <WorkOrderDescription description={order.jobDescription} />
+              </div>
+            )}
+          </>
+        )}
 
         {loading && (
           <div
@@ -457,7 +469,7 @@ function WorkOrderDetailPage(): React.JSX.Element {
 
         {!loading && !error && order && (
           <div className="animate-iris-enter" style={{ animationDelay: "80ms" }}>
-            <DetailBody order={order} />
+            <DetailBody order={order} onEnterCost={() => setCostOpen(true)} />
           </div>
         )}
           </div>
@@ -503,6 +515,9 @@ function WorkOrderDetailPage(): React.JSX.Element {
       {order && (
         <WorkOrderPrintSheet order={order} locations={locations} customer={customer} />
       )}
+      {order && costOpen && (
+        <CostEntryDialog order={order} onClose={() => setCostOpen(false)} onSaved={setOrder} />
+      )}
       <CompleteWorkOrderDialog
         orderNumber={order?.orderNumber ?? ""}
         open={completeOpen}
@@ -525,14 +540,18 @@ function WorkOrderDetailPage(): React.JSX.Element {
   );
 }
 
-function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
+function DetailBody({
+  order,
+  onEnterCost,
+}: {
+  order: WorkOrder;
+  onEnterCost: () => void;
+}): React.JSX.Element {
   const { t } = useTranslation();
   const { currentUser } = useAuth();
   const isAdmin = currentUser.role === "admin";
-  // Mirrors the fields the creation form now collects: who issued vs. who
-  // executed the order (the form split these), the three key dates
-  // (issue / proforma-due / deadline), the completion date once done, and the
-  // billing/delivery details.
+  // Mirrors the fields the creation form collects: who issued vs. who executed
+  // the order, its dates, and the billing/delivery details.
   const metaCells: Array<[string, string]> = [
     [t("workOrders.detail.issuedBy"), order.issuedBy || t("workOrders.detail.unassigned")],
     [
@@ -544,11 +563,15 @@ function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
       t("workOrders.detail.proformaDueDate"),
       order.proformaDueDate ? formatWorkOrderDate(order.proformaDueDate) : "-",
     ],
-    [t("workOrders.notice.dueDate"), order.dueDate ? formatWorkOrderDate(order.dueDate) : "-"],
-    [
-      t("workOrders.detail.completionDate"),
-      order.completionDate ? formatWorkOrderDate(order.completionDate) : "-",
-    ],
+    // The strip on top shows the deadline, or the completion date once done.
+    ...(completionShown(order)
+      ? ([
+          [
+            t("workOrders.notice.dueDate"),
+            order.dueDate ? formatWorkOrderDate(order.dueDate) : "-",
+          ],
+        ] as Array<[string, string]>)
+      : []),
     [
       t("workOrders.detail.documentType"),
       order.billingDocumentType
@@ -584,6 +607,7 @@ function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
   // so this breakdown is empty for them anyway — the isAdmin gate keeps the
   // columns and the summary out of their view entirely.
   const margin = workOrderMargin(order);
+  const uncostedLineIds = new Set(collectUncostedRows([order]).map((row) => row.lineId));
 
   const timeline: Array<{
     time: string;
@@ -620,163 +644,41 @@ function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
     <>
       <CustomerSummaryPanel order={order} />
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] border-b border-border bg-card">
-        {metaCells.map(([k, v]) => (
-          <div
-            key={k}
-            className="min-w-0 border-r border-b border-[color:var(--iris-border-soft)] px-5 py-4"
-          >
-            <div className="text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-              {k}
-            </div>
-            <div className="tnum mt-1.5 break-words text-[14px] text-foreground">{v}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr]">
-        <div className="min-w-0 border-b border-border p-5 sm:p-8 lg:border-r lg:border-b-0">
-          <div className="mb-4 text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-            {t("workOrders.detail.workflow")}
-          </div>
-          {timeline.map((e, i) => {
-            const isLast = i === timeline.length - 1;
-            const dotBg =
-              e.state === "done"
-                ? "var(--foreground)"
-                : e.state === "current"
-                  ? "var(--iris-accent)"
-                  : "transparent";
-            const dotBorder =
-              e.state === "done"
-                ? "var(--foreground)"
-                : e.state === "current"
-                  ? "var(--iris-accent)"
-                  : "var(--iris-border-soft)";
-            const lineBg =
-              e.state === "done"
-                ? "var(--foreground)"
-                : "var(--iris-border-soft)";
-            return (
-              <div
-                key={i}
-                className={`relative flex gap-3.5 ${isLast ? "" : "pb-4"}`}
-              >
-                <div className="relative flex-shrink-0 pt-0.5">
-                  <div
-                    className="h-2.5 w-2.5 rounded-full border-[1.5px]"
-                    style={{ background: dotBg, borderColor: dotBorder }}
-                  />
-                  {!isLast && (
-                    <div
-                      className="absolute top-3.5 -bottom-3 left-[4.25px] w-[1.5px]"
-                      style={{ background: lineBg }}
-                    />
-                  )}
-                </div>
-                <div className="flex-1">
-                  <div
-                    className={`text-[12px] text-foreground ${e.state === "current" ? "font-medium" : ""}`}
-                  >
-                    {renderTimelineLabel(e.label, e.kind)}
-                  </div>
-                  <div className="tnum mt-0.5 text-[11px] text-[color:var(--iris-ink-mute)]">
-                    {e.time} · {e.who}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-
-          {order.jobDetails?.finishingNote?.trim() && (
-            <div className="mt-6 border-t border-[color:var(--iris-border-soft)] pt-5">
-              <div className="mb-3 text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-                {t("workOrders.form.finishing")}
-              </div>
-              <div className="whitespace-pre-line text-[12px] leading-[1.6] text-[color:var(--iris-ink-soft)]">
-                <RichText text={order.jobDetails.finishingNote} />
-              </div>
-            </div>
-          )}
-
-          {order.note && (
-            <div className="mt-6 border-t border-[color:var(--iris-border-soft)] pt-5">
-              <div className="mb-3 text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-                {t("workOrders.detail.inheritedNote")}
-              </div>
-              <div
-                className="px-3.5 py-2.5 text-[12px] leading-[1.6] text-[color:var(--iris-ink-soft)]"
-                style={{
-                  background: "var(--background)",
-                  borderLeft: "2px solid var(--iris-accent)",
-                }}
-              >
-                <RichText text={order.note} />
-              </div>
-            </div>
-          )}
-
-          {(order.internalNotes.length > 0 || order.customerNotes.length > 0) && (
-            <div className="mt-6 border-t border-[color:var(--iris-border-soft)] pt-5">
-              <div className="mb-3 text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-                {t("workOrders.detail.notes")}
-              </div>
-              <div className="space-y-3">
-                {order.internalNotes.map((note) => (
-                  <div key={note.id} className="border-l-2 border-foreground bg-background px-3.5 py-2.5 text-[12px] leading-[1.6] text-[color:var(--iris-ink-soft)]">
-                    <div className="mb-1 text-[10px] uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
-                      {t("workOrders.detail.internal")}
-                    </div>
-                    {note.body}
-                  </div>
-                ))}
-                {order.customerNotes.map((note) => (
-                  <div key={note.id} className="border-l-2 border-[color:var(--iris-accent)] bg-background px-3.5 py-2.5 text-[12px] leading-[1.6] text-[color:var(--iris-ink-soft)]">
-                    <div className="mb-1 text-[10px] uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
-                      {t("workOrders.detail.forCustomer")}
-                    </div>
-                    {note.body}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="min-w-0 p-5 sm:p-8">
+      <div className="grid grid-cols-1 border-b border-border lg:grid-cols-[3fr_1fr]">
+        <div className="min-w-0 border-b border-border p-5 sm:px-8 sm:py-6 lg:border-r lg:border-b-0">
           <div className="mb-4 text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
             {t("workOrders.detail.items")}
           </div>
           <div className="overflow-x-auto">
-          <table className="w-full min-w-[500px] border-collapse text-[12px]">
+          <table className="w-full min-w-[560px] border-collapse text-[12px]">
             <thead>
               <tr className="border-b border-border">
-                <th className="py-2 text-left text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
+                <th className="min-w-[140px] py-2 text-left text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
                   {t("workOrders.detail.description")}
                 </th>
-                <th className="w-28 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
+                <th className="w-20 pl-2 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
                   {t("workOrders.detail.quantity")}
                 </th>
-                <th className="w-24 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
+                <th className="w-20 pl-2 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
                   {t("workOrders.detail.unitPrice")}
                 </th>
-                <th className="w-24 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
+                <th className="w-24 pl-2 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
                   {t("workOrders.detail.amount")}
                 </th>
-                <th className="w-24 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
+                <th className="w-20 pl-2 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
                   {t("workOrders.detail.lineVat")}
                 </th>
-                <th className="w-28 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
+                <th className="w-24 pl-2 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
                   {t("workOrders.detail.lineTotal")}
                 </th>
                 {/* Cost and margin per line are admin-only; operators see only the
                     selling columns. */}
                 {isAdmin && (
                   <>
-                    <th className="w-24 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
+                    <th className="w-24 pl-2 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
                       {t("workOrders.detail.lineCost")}
                     </th>
-                    <th className="w-24 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
+                    <th className="w-24 pl-2 py-2 text-right text-[10px] font-medium uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
                       {t("workOrders.detail.lineMargin")}
                     </th>
                   </>
@@ -824,7 +726,7 @@ function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
                             <RichText text={line.description} />
                           </Link>
                         ) : (
-                          <RichText text={line.description} />
+                          <SpecialLineName line={line} saved={order.invoiceDraft.lineItems.length > 0} />
                         )}
                       </div>
                       <div className="mt-0.5 text-[10px] uppercase tracking-[0.7px] text-[color:var(--iris-ink-mute)]">
@@ -862,9 +764,19 @@ function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
                         <td className="tnum py-3 text-right text-[color:var(--iris-ink-soft)]">
                           {/* An uncaptured cost renders as "—", never as 0 — a
                               zero here would read as pure profit. */}
-                          {lineTotals.cost === null
-                            ? "—"
-                            : formatWorkOrderPrice(lineTotals.cost)}
+                          {lineTotals.cost !== null ? (
+                            formatWorkOrderPrice(lineTotals.cost)
+                          ) : uncostedLineIds.has(line.id) ? (
+                            <button
+                              type="button"
+                              onClick={onEnterCost}
+                              className="iris-focusable text-[color:var(--iris-accent)] underline-offset-2 hover:underline"
+                            >
+                              {t("workOrders.costReview.bulk.enterCost")}
+                            </button>
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td
                           className="tnum py-3 text-right font-medium"
@@ -1003,6 +915,128 @@ function DetailBody({ order }: { order: WorkOrder }): React.JSX.Element {
             </div>
           )}
         </div>
+
+        <div className="min-w-0 p-5 sm:px-8 sm:py-6">
+          <div className="mb-4 text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
+            {t("workOrders.detail.workflow")}
+          </div>
+          {timeline.map((e, i) => {
+            const isLast = i === timeline.length - 1;
+            const dotBg =
+              e.state === "done"
+                ? "var(--foreground)"
+                : e.state === "current"
+                  ? "var(--iris-accent)"
+                  : "transparent";
+            const dotBorder =
+              e.state === "done"
+                ? "var(--foreground)"
+                : e.state === "current"
+                  ? "var(--iris-accent)"
+                  : "var(--iris-border-soft)";
+            const lineBg =
+              e.state === "done"
+                ? "var(--foreground)"
+                : "var(--iris-border-soft)";
+            return (
+              <div
+                key={i}
+                className={`relative flex gap-3.5 ${isLast ? "" : "pb-4"}`}
+              >
+                <div className="relative flex-shrink-0 pt-0.5">
+                  <div
+                    className="h-2.5 w-2.5 rounded-full border-[1.5px]"
+                    style={{ background: dotBg, borderColor: dotBorder }}
+                  />
+                  {!isLast && (
+                    <div
+                      className="absolute top-3.5 -bottom-3 left-[4.25px] w-[1.5px]"
+                      style={{ background: lineBg }}
+                    />
+                  )}
+                </div>
+                <div className="flex-1">
+                  <div
+                    className={`text-[12px] text-foreground ${e.state === "current" ? "font-medium" : ""}`}
+                  >
+                    {renderTimelineLabel(e.label, e.kind)}
+                  </div>
+                  <div className="tnum mt-0.5 text-[11px] text-[color:var(--iris-ink-mute)]">
+                    {e.time} · {e.who}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+
+          {order.jobDetails?.finishingNote?.trim() && (
+            <div className="mt-6 border-t border-[color:var(--iris-border-soft)] pt-5">
+              <div className="mb-3 text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
+                {t("workOrders.form.finishing")}
+              </div>
+              <div className="whitespace-pre-line text-[12px] leading-[1.6] text-[color:var(--iris-ink-soft)]">
+                <RichText text={order.jobDetails.finishingNote} />
+              </div>
+            </div>
+          )}
+
+          {order.note && (
+            <div className="mt-6 border-t border-[color:var(--iris-border-soft)] pt-5">
+              <div className="mb-3 text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
+                {t("workOrders.detail.inheritedNote")}
+              </div>
+              <div
+                className="px-3.5 py-2.5 text-[12px] leading-[1.6] text-[color:var(--iris-ink-soft)]"
+                style={{
+                  background: "var(--background)",
+                  borderLeft: "2px solid var(--iris-accent)",
+                }}
+              >
+                <RichText text={order.note} />
+              </div>
+            </div>
+          )}
+
+          {(order.internalNotes.length > 0 || order.customerNotes.length > 0) && (
+            <div className="mt-6 border-t border-[color:var(--iris-border-soft)] pt-5">
+              <div className="mb-3 text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
+                {t("workOrders.detail.notes")}
+              </div>
+              <div className="space-y-3">
+                {order.internalNotes.map((note) => (
+                  <div key={note.id} className="border-l-2 border-foreground bg-background px-3.5 py-2.5 text-[12px] leading-[1.6] text-[color:var(--iris-ink-soft)]">
+                    <div className="mb-1 text-[10px] uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
+                      {t("workOrders.detail.internal")}
+                    </div>
+                    {note.body}
+                  </div>
+                ))}
+                {order.customerNotes.map((note) => (
+                  <div key={note.id} className="border-l-2 border-[color:var(--iris-accent)] bg-background px-3.5 py-2.5 text-[12px] leading-[1.6] text-[color:var(--iris-ink-soft)]">
+                    <div className="mb-1 text-[10px] uppercase tracking-[1px] text-[color:var(--iris-ink-mute)]">
+                      {t("workOrders.detail.forCustomer")}
+                    </div>
+                    {note.body}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] border-b border-border bg-card">
+        {metaCells.map(([k, v]) => (
+          <div
+            key={k}
+            className="min-w-0 border-r border-b border-[color:var(--iris-border-soft)] px-5 py-4"
+          >
+            <div className="text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
+              {k}
+            </div>
+            <div className="tnum mt-1.5 break-words text-[14px] text-foreground">{v}</div>
+          </div>
+        ))}
       </div>
 
       {/* Renders nothing (and requests nothing) while the planning module is off. */}
@@ -1027,99 +1061,81 @@ function marginColor(value: number | null): string {
   return value < 0 ? "var(--iris-status-cancelled)" : "var(--iris-status-done)";
 }
 
+/** Once the order is done, its completion date replaces the deadline on top. */
+function completionShown(order: WorkOrder): boolean {
+  return order.isCompleted && Boolean(order.completionDate);
+}
+
+/** A line typed by hand: opens the same item among the special items. */
+function SpecialLineName({
+  line,
+  saved,
+}: {
+  line: { kind: InvoiceLineItemKind; description: string };
+  /** False for the stand-in row of an order without lines. */
+  saved: boolean;
+}): React.JSX.Element {
+  const { t } = useTranslation();
+  const path = saved ? specialItemPath(line.kind, line.description) : null;
+  if (!path) return <RichText text={line.description} />;
+  return (
+    <Link
+      to={path}
+      className="underline-offset-2 hover:underline"
+      title={t("workOrders.form.openSpecialItem", { name: stripRichText(line.description) })}
+    >
+      <RichText text={line.description} />
+    </Link>
+  );
+}
+
+/** One line under the header: what comes next, by when, and the client notice. */
 function CustomerSummaryPanel({ order }: { order: WorkOrder }): React.JSX.Element {
   const { t } = useTranslation();
-  const customerDueDate = order.dueDate;
+  const completed = completionShown(order);
   const isOverdue = Boolean(
-    customerDueDate &&
-      customerDueDate < getLocalIsoDate() &&
+    order.dueDate &&
+      order.dueDate < getLocalIsoDate() &&
       !order.isCompleted &&
       countsTowardWorkQueue(order),
   );
-  const customerNotice = buildWorkOrderCustomerNotice(order);
+  const date = completed ? order.completionDate : order.dueDate;
+  const dateColor = completed
+    ? "text-[color:var(--iris-status-done)]"
+    : isOverdue
+      ? "text-[color:var(--iris-status-cancelled)]"
+      : "text-foreground";
 
   return (
-    <div className="border-b border-border px-8 py-5">
-      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-            {t("workOrders.detail.customerSummary")}
-          </div>
-          <div className="mt-1 text-[13px] leading-6 text-[color:var(--iris-ink-soft)]">
-            {getWorkOrderCustomerNextStep(order.status)}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (!navigator.clipboard) {
-              toast.error(t("workOrders.detail.copyUnavailable"));
-              return;
-            }
-            void navigator.clipboard
-              .writeText(customerNotice)
-              .then(() => toast.success(t("workOrders.detail.copySuccess")))
-              .catch(() => toast.error(t("workOrders.detail.copyFailed")));
-          }}
-          className="iris-focusable iris-press flex shrink-0 items-center gap-1.5 border border-border bg-transparent px-3 py-[7px] text-[12px] text-[color:var(--iris-ink-soft)] hover:bg-black/[0.03] hover:text-foreground"
-        >
-          <Copy className="h-3 w-3" />
-          {t("workOrders.detail.copyNotice")}
-        </button>
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border px-5 py-3 text-[13px] sm:px-8">
+      <div>
+        <span className="text-[color:var(--iris-ink-soft)]">
+          {t(completed ? "workOrders.detail.completionDate" : "workOrders.notice.dueDate")}:{" "}
+        </span>
+        <span className={`tnum font-medium ${dateColor}`}>
+          {date ? formatWorkOrderDate(date) : "-"}
+        </span>
       </div>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="border border-[color:var(--iris-border-soft)] px-3.5 py-3">
-          <div className="text-[10px] uppercase tracking-[1.2px] text-[color:var(--iris-ink-mute)]">
-            {t("workOrders.notice.status")}
-          </div>
-          <div className="mt-1.5 text-[13px] text-foreground">
-            {getWorkOrderStatusLabel(order.status)}
-          </div>
-        </div>
-        {order.isCompleted && order.completionDate ? (
-          // Once the order is done, the completion date is the headline fact —
-          // it replaces the (now moot) deadline card, highlighted in the done
-          // color.
-          <div className="border border-[color:var(--iris-status-done)] bg-[color:var(--iris-status-done)]/10 px-3.5 py-3">
-            <div className="text-[10px] uppercase tracking-[1.2px] text-[color:var(--iris-ink-mute)]">
-              {t("workOrders.detail.completionDate")}
-            </div>
-            <div className="tnum mt-1.5 text-[13px] text-[color:var(--iris-status-done)]">
-              {formatWorkOrderDate(order.completionDate)}
-            </div>
-          </div>
-        ) : (
-          <div
-            className={`border px-3.5 py-3 ${
-              isOverdue
-                ? "border-[color:var(--iris-status-cancelled)] bg-[color:var(--iris-status-cancelled)]/10"
-                : "border-[color:var(--iris-border-soft)]"
-            }`}
-          >
-            <div className="text-[10px] uppercase tracking-[1.2px] text-[color:var(--iris-ink-mute)]">
-              {t("workOrders.notice.dueDate")}
-            </div>
-            <div
-              className={`tnum mt-1.5 text-[13px] ${
-                isOverdue
-                  ? "text-[color:var(--iris-status-cancelled)]"
-                  : "text-foreground"
-              }`}
-            >
-              {customerDueDate ? formatWorkOrderDate(customerDueDate) : "-"}
-            </div>
-          </div>
-        )}
-        <div className="border border-[color:var(--iris-border-soft)] px-3.5 py-3">
-          <div className="text-[10px] uppercase tracking-[1.2px] text-[color:var(--iris-ink-mute)]">
-            {t("workOrders.detail.orderNumber")}
-          </div>
-          <div className="tnum mt-1.5 text-[13px] text-foreground">
-            {order.orderNumber}
-          </div>
-        </div>
+      <div className="min-w-0 flex-1 basis-60 text-[color:var(--iris-ink-soft)]">
+        {getWorkOrderCustomerNextStep(order.status)}
       </div>
+      <button
+        type="button"
+        onClick={() => {
+          if (!navigator.clipboard) {
+            toast.error(t("workOrders.detail.copyUnavailable"));
+            return;
+          }
+          void navigator.clipboard
+            .writeText(buildWorkOrderCustomerNotice(order))
+            .then(() => toast.success(t("workOrders.detail.copySuccess")))
+            .catch(() => toast.error(t("workOrders.detail.copyFailed")));
+        }}
+        className="iris-focusable iris-press flex shrink-0 items-center gap-1.5 bg-transparent py-1 text-[12px] text-[color:var(--iris-ink-soft)] hover:text-foreground"
+      >
+        <Copy className="h-3 w-3" />
+        {t("workOrders.detail.copyNotice")}
+      </button>
     </div>
   );
 }

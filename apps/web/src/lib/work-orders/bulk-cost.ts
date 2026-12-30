@@ -24,6 +24,21 @@ function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+/**
+ * A typed cost: null when empty, "invalid" when it is not a plain amount. Both
+ * "1250,50" and "1250.50" work, and dots before groups of three digits are
+ * thousands ("1.250" is 1250).
+ */
+export function parseCost(raw: string): number | null | "invalid" {
+  const text = raw.trim();
+  if (text === "") return null;
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(text)) {
+    return Number(text.replaceAll(".", "").replace(",", "."));
+  }
+  if (/^\d+([.,]\d+)?$/.test(text)) return Number(text.replace(",", "."));
+  return "invalid";
+}
+
 /** Name used to group lines that are "the same item" (case/space-insensitive). */
 export function lineNameKey(description: string): string {
   return description.trim().replace(/\s+/g, " ").toLocaleLowerCase("sr-Latn");

@@ -400,4 +400,19 @@ This document records the project-level architectural decisions (ADRs) that shap
 
 ---
 
+## D-034: Special items stay special until an administrator moves them
+- **Status**: `accepted`. Design: `docs/superpowers/specs/2026-12-30-less-scrolling-design.md`.
+- **Context**: Saving an order as an administrator used to create a catalog item for every priced ad-hoc line ("posebna stavka"). The catalog filled with one-off jobs, and there was no place that listed the ad-hoc lines themselves.
+- **Decision**:
+  - **Saving an order never creates catalog items.** Price changes on lines already linked to the catalog are still written back as before.
+  - **A special item is not stored.** It is every order line without `catalogItemId`, grouped on read by kind and name (case, spacing and `**bold**` ignored). `GET /special-items` lists the groups, `GET /special-items/uses?kind=&name=` returns one with its orders. Cancelled orders are listed but not counted in revenue and profit. Costs and profit are stripped for operators.
+  - **Moving is explicit.** "Dodaj u cenovnik" (administrators) creates the item, or reuses one of the same name and kind, then links the lines on existing orders. Prices on those orders do not change. It runs in the web client order by order; orders that fail are named and a second run picks them up.
+  - The grouping rule has twins: Go `internal/specialitems`, TypeScript `lib/special-items.ts` (fixture mode).
+  - The catalog is called **Cenovnik** in the UI. Routes, code and the API keep `catalog`.
+- **Consequences**:
+  - Renaming a line on an order moves it to another special item.
+  - Grouping reads all of the organization's order lines on each request; if that gets slow, it needs a stored key.
+
+---
+
 *Last verified against the checked-in repository state on 2026-12-30.*

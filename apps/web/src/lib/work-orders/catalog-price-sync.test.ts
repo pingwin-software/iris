@@ -86,28 +86,6 @@ describe("collectCatalogPriceChanges", () => {
   });
 });
 
-describe("collectSpecialLinesToCatalog", () => {
-  it("picks named, priced special lines that are new or re-priced", async () => {
-    const { collectSpecialLinesToCatalog } = await import("./catalog-price-sync");
-    const lines = collectSpecialLinesToCatalog({
-      lines: [
-        { id: "new", kind: "service", description: "Montaža", unitPrice: 2000 },
-        { id: "unnamed", kind: "service", description: " ", unitPrice: 2000 },
-        { id: "free", kind: "goods", description: "Uzorak", unitPrice: 0 },
-        { id: "same", kind: "service", description: "Dostava", unitPrice: 500 },
-        { id: "edited", kind: "service", description: "Dizajn", unitPrice: 3000 },
-        { id: "cat", kind: "service", description: "Baner", unitPrice: 9, catalogItemId: "c1" },
-      ],
-      billingDocumentType: "invoice",
-      baseline: new Map([
-        ["same", { unitPrice: 500, billingDocumentType: "invoice" }],
-        ["edited", { unitPrice: 2500, billingDocumentType: "invoice" }],
-      ]),
-    });
-    expect(lines.map((line) => line.id)).toEqual(["new", "edited"]);
-  });
-});
-
 describe("repriceOrderLines", () => {
   it("moves an open order's matching lines to the new price, gross on otkup", async () => {
     const { repriceOrderLines } = await import("./catalog-price-sync");

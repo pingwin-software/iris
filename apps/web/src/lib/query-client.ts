@@ -30,6 +30,10 @@ export const queryKeys = {
   workOrderList: (params: object) => ['work-orders', 'list', params] as const,
   workOrderCount: (params: object) => ['work-orders', 'count', params] as const,
   workOrder: (id: string) => ['work-orders', 'detail', id] as const,
+  // Derived from work-order lines, so they live under the work-orders root.
+  specialItemList: (query: object) => ['work-orders', 'special-items', query] as const,
+  specialItem: (kind: string, name: string) =>
+    ['work-orders', 'special-items', 'detail', kind, name] as const,
   enumValues: ['enum-values'] as const,
   catalogItems: ['catalog-items'] as const,
   catalogItemList: (query: object) => ['catalog-items', 'list', query] as const,

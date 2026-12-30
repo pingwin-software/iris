@@ -99,7 +99,7 @@ VITE_IRIS_API_MODE=fixtures npm run dev
 |---------|------|
 | Korisnici | 6 (`admin`, `operater` i 4 operatera) |
 | Klijenti | 13 (8 sa PIB-om, kontaktima i više lokacija) |
-| Katalog | 8 usluga i 15 artikala sa magacinom |
+| Cenovnik | 8 usluga i 15 artikala sa magacinom |
 | Radni nalozi | 44 završena iz protekle godine + 14 otvorenih sa procesima |
 | Šabloni procesa | 5 |
 | Mašine | 8 tipova, 10 mašina |
@@ -313,7 +313,7 @@ sequenceDiagram
 
 **Šta reći:**
 
-> „Danas vam pokazujem **Iris** — sistem koji smo napravili za vođenje radnih naloga, od upita do fakture. Sve je na srpskom, prilagođeno vašem poslu: nalozi, katalog, isporuka, fakturisanje. Radi u pretraživaču — i u kancelariji i u proizvodnji, nad istom bazom.“
+> „Danas vam pokazujem **Iris** — sistem koji smo napravili za vođenje radnih naloga, od upita do fakture. Sve je na srpskom, prilagođeno vašem poslu: nalozi, cenovnik, isporuka, fakturisanje. Radi u pretraživaču — i u kancelariji i u proizvodnji, nad istom bazom.“
 
 **Ne otvaraj još aplikaciju** dok ne kažeš kontekst.
 

@@ -302,7 +302,7 @@ describe('stock-aware tester', () => {
     const issues = analyzeProcess(linked, { stock: stock(100) })
     const warning = issues.find((i) => i.code === 'inputUnlinked')
     expect(warning).toMatchObject({ severity: 'warning', nodeIds: ['ink'] })
-    expect(warning?.message).toBe('Ulaz „ink“ nije povezan sa artiklom iz kataloga — stanje se ne prati.')
+    expect(warning?.message).toBe('Ulaz „ink“ nije povezan sa artiklom iz cenovnika — stanje se ne prati.')
     expect(issues.find((i) => i.code === 'insufficientStock')).toBeUndefined()
   })
 

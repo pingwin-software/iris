@@ -92,7 +92,7 @@ function StartChapter(): React.JSX.Element {
       <List
         items={[
           <><strong>Za početak</strong>: šta je Iris, put jednog posla, kako se računa novac i kako se prijavljuješ.</>,
-          <><strong>Svaki dan</strong>: radni nalozi, klijenti, katalog i kontrolna tabla. Ovo koriste svi, svaki dan.</>,
+          <><strong>Svaki dan</strong>: radni nalozi, klijenti, cenovnik i kontrolna tabla. Ovo koriste svi, svaki dan.</>,
           <><strong>Moduli</strong>: magacin, procesi rada, prisustvo i planiranje. To su dodaci koje vaša firma može, ali ne mora da ima uključene.</>,
           <><strong>Za administratore</strong>: podešavanja firme i korisnici.</>,
           <>Na kraju je <strong>rečnik</strong> sa svim pojmovima na jednom mestu, sa pretragom.</>,
@@ -102,7 +102,7 @@ function StartChapter(): React.JSX.Element {
       <H2>Organizacija: tvoja firma u Irisu</H2>
       <P>
         Iris koristi više firmi odjednom, ali svaka živi u svom zatvorenom prostoru koji
-        zovemo <strong>organizacija</strong>. Tvoji nalozi, klijenti, katalog i ljudi vide
+        zovemo <strong>organizacija</strong>. Tvoji nalozi, klijenti, cenovnik i ljudi vide
         se samo u tvojoj organizaciji. Druga firma ne može da vidi ništa tvoje, niti ti
         njeno. Zato se pri prijavi prvo upisuje <strong>oznaka organizacije</strong>, pa tek
         onda korisničko ime.
@@ -148,7 +148,7 @@ function RolesTable(): React.JSX.Element {
     ["Vidi nabavnu cenu, trošak, zaradu i maržu", true, false],
     ["Briše naloge", true, false],
     ["Vidi finansije na kontrolnoj tabli", true, false],
-    ["Menja katalog (cene, nove stavke)", true, false],
+    ["Menja cenovnik (cene, nove stavke)", true, false],
     ["Pravi korisnike, menja lozinke i uloge", true, false],
     ["Menja podešavanja firme i PDF-a", true, false],
   ];
@@ -283,13 +283,13 @@ function MoneyChapter(): React.JSX.Element {
       <H2>Neto i bruto</H2>
       <P>
         <strong>Neto</strong> je cena bez PDV-a, <strong>bruto</strong> je cena sa PDV-om.
-        Sve cene u katalogu su neto. Firme između sebe gotovo uvek pričaju u neto ceni,
+        Sve cene u cenovniku su neto. Firme između sebe gotovo uvek pričaju u neto ceni,
         jer PDV ionako vraćaju od države.
       </P>
 
       <H2>PDV i poreske grupe</H2>
       <P>
-        Svaka stavka u katalogu ima <strong>poresku grupu</strong>, tj. oznaku koja kaže po
+        Svaka stavka u cenovniku ima <strong>poresku grupu</strong>, tj. oznaku koja kaže po
         kojoj stopi se računa PDV. Ista slova se pojavljuju i na fiskalnom računu.
       </P>
       <Figure caption="Tri poreske grupe i šta svaka radi sa cenom od 1.000 RSD. Ako stavka nema grupu ili ima nepoznatu, računa se kao Đ (20%).">
@@ -328,8 +328,8 @@ function MoneyChapter(): React.JSX.Element {
               <>
                 Paket ide kurirom, a klijent ga plaća kuriru kad ga preuzme (pouzeće).
                 Kurirska služba nam posle prebaci novac. Pazi: kod otkupa Iris artikle
-                (robu) iz kataloga računa sa PDV-om, jer je to iznos koji kurir naplaćuje
-                od kupca. Usluge zadržavaju svoju cenu iz kataloga.
+                (robu) iz cenovnika računa sa PDV-om, jer je to iznos koji kurir naplaćuje
+                od kupca. Usluge zadržavaju svoju cenu iz cenovnika.
               </>
             ),
           },
@@ -425,7 +425,7 @@ function WorkOrdersChapter(): React.JSX.Element {
           { term: "Opis posla", body: "Kratko i jasno šta radimo, npr. „Vizit karte, 4/4, mat plastifikacija“. Ovo vidi i klijent preko javnog linka, pa piši pristojno." },
           { term: "Šifra proizvoda, gramatura, format", body: "Tehnički podaci za radionicu: koji papir, koje debljine, koje veličine." },
           { term: "Dorada", body: "Sve što se radi posle glavnog dela posla: sečenje na meru, završna obrada, sklapanje, pakovanje. Upisuje se u polje Dorada na nalogu i štampa u odeljku DORADA desno, ispod paketa. Ako je prazno, odeljak ostaje za upis olovkom." },
-          { term: "Velika slova i podebljano", body: "Nalog se štampa kako je otkucan: mala slova ostaju mala, velika velika. Samo ime klijenta uvek ide velikim. U poljima Opis, Dorada, Napomena i Adresa za dostavu i u nazivu stavke, dok kucaš, iznad polja stoji mala traka: B podebljava označeni tekst (može i Ctrl+B), AA ga prebacuje u velika, a aa u mala slova. Podebljano se vidi samo na nalogu i na papiru; u listi naloga, u katalogu i u izvozu ide običan tekst." },
+          { term: "Velika slova i podebljano", body: "Nalog se štampa kako je otkucan: mala slova ostaju mala, velika velika. Samo ime klijenta uvek ide velikim. U poljima Opis, Dorada, Napomena i Adresa za dostavu i u nazivu stavke, dok kucaš, iznad polja stoji mala traka: B podebljava označeni tekst (može i Ctrl+B), AA ga prebacuje u velika, a aa u mala slova. Podebljano se vidi samo na nalogu i na papiru; u listi naloga, u cenovniku i u izvozu ide običan tekst." },
           { term: "Paketi i poštarina", body: "Kad se posao šalje, onaj ko pakuje robu upiše koliko paketa ide klijentu i koliko je težak svaki (dugme Dodaj paket), a po želji i okvirnu poštarinu. To se štampa na nalogu, u odeljku PAKETI desno, pa se odatle lako popuni specifikacija za Post Express. Ako ništa nije upisano, nalog koji se šalje i dalje ima taj odeljak, sa praznim linijama da se upiše olovkom." },
           { term: "Izvršilac", body: "Ko radi posao. Dok ga nema, nalog se na kontrolnoj tabli vodi kao „nedodeljen“." },
           { term: "Prioritet", body: "Nizak, normalan, visok ili hitno. Da li operater sme da ga menja, odlučuje administrator." },
@@ -437,33 +437,33 @@ function WorkOrdersChapter(): React.JSX.Element {
 
       <H2>Stavke</H2>
       <P>
-        Stavke su ono što se naplaćuje. Dodaješ ih iz kataloga, ili kao{" "}
-        <Ui>Posebna usluga</Ui> / <Ui>Posebna roba</Ui> kad nečega nema u katalogu. Svaka
+        Stavke su ono što se naplaćuje. Dodaješ ih iz cenovnika, ili kao{" "}
+        <Ui>Posebna usluga</Ui> / <Ui>Posebna roba</Ui> kad nečega nema u cenovniku. Svaka
         stavka ima količinu, jedinicu mere i cenu, a cena naloga je njihov zbir.
       </P>
       <P>
         Ispod stavki je obračun PDV-a: osnovica, PDV po stopi i ukupno sa PDV-om. Svaka
         stavka pokazuje i svoj PDV. Sve se preračunava čim promeniš cenu ili količinu.
-        Posebne stavke idu po opštoj stopi (20%), a stavke iz kataloga po svojoj poreskoj
+        Posebne stavke idu po opštoj stopi (20%), a stavke iz cenovnika po svojoj poreskoj
         grupi.
       </P>
       <P>
-        Kad administrator na nalogu promeni cenu stavke iz kataloga i sačuva nalog, ta
-        cena odmah postaje nova prodajna cena u katalogu (kod otkupa se za artikle upisuje
+        Kad administrator na nalogu promeni cenu stavke iz cenovnika i sačuva nalog, ta
+        cena odmah postaje nova prodajna cena u cenovniku (kod otkupa se za artikle upisuje
         cena bez PDV-a). Ako tu stavku imaju i drugi nalozi koji još nisu završeni, Iris
         pita da li i njima da promeni cenu. Završeni i fakturisani nalozi se ne diraju.
       </P>
       <P>
-        Posebnu stavku kojoj administrator upiše cenu Iris pri čuvanju dodaje u katalog
-        (ili ažurira stavku istog naziva) i povezuje je sa nalogom. Kad cenu promeni
-        operater, katalog ostaje kakav je.
+        Posebna stavka ostaje posebna i kad joj administrator upiše cenu. Sve takve stavke
+        su u Cenovniku, na kartici <Ui>Posebne stavke</Ui>, a administrator ih odatle
+        prebacuje u cenovnik kad se posao ponavlja.
       </P>
       <P>
-        Naziv stavke iz kataloga na nalogu je link: svako može da ga otvori i vidi stavku u
-        katalogu.
+        Naziv stavke na nalogu je link: stavka iz cenovnika otvara se u cenovniku, a posebna
+        među posebnim stavkama, gde se vidi na kojim je još nalozima bila.
       </P>
       <Callout kind="tip">
-        Ako se nešto radi stalno, neka administrator to doda u katalog. Brže je za sve, a
+        Ako se nešto radi stalno, neka administrator to doda u cenovnik. Brže je za sve, a
         zarada po stavci se onda lepo vidi na kontrolnoj tabli.
       </Callout>
 
@@ -565,7 +565,7 @@ function CatalogChapter(): React.JSX.Element {
   return (
     <>
       <P>
-        Katalog je cenovnik vaše firme. U njemu je sve što prodajemo, podeljeno u dve
+        Cenovnik je spisak svega što vaša firma prodaje, sa cenama. U njemu je sve što prodajemo, podeljeno u dve
         vrste: <strong>usluge</strong> i <strong>artikle</strong>. Operater ga vidi i
         bira stavke iz njega, a menja ga samo administrator.
       </P>
@@ -591,10 +591,22 @@ function CatalogChapter(): React.JSX.Element {
         i Iris je sam primeni tog dana. U <Ui>Istorija cena</Ui> se vidi svaka promena,
         pa uvek znaš koliko je nešto koštalo u martu.
       </P>
-      <H2>Čišćenje kataloga</H2>
+      <H2>Posebne stavke</H2>
       <P>
-        Kad se katalog uveze iz starog programa, često ostane gomila stavki bez cena.{" "}
-        <Ui>Očisti katalog</Ui> briše stavke koje nemaju nabavnu, prodajnu ili nijednu
+        Na kartici <Ui>Posebne stavke</Ui> je sve što je na naloge upisano ručno, van
+        cenovnika. Stavke istog naziva su spojene u jednu, a klik na nju pokazuje na kojim
+        je nalozima, u kojoj količini i po kojoj ceni. Trošak i zaradu vidi samo
+        administrator.
+      </P>
+      <P>
+        Kad se nešto stalno ponavlja, administrator klikne <Ui>Dodaj u cenovnik</Ui>.
+        Stavka pređe u cenovnik, stari nalozi se povežu sa njom, a cene na njima ostaju
+        iste.
+      </P>
+      <H2>Čišćenje cenovnika</H2>
+      <P>
+        Kad se cenovnik uveze iz starog programa, često ostane gomila stavki bez cena.{" "}
+        <Ui>Očisti cenovnik</Ui> briše stavke koje nemaju nabavnu, prodajnu ili nijednu
         cenu, ali pre brisanja pokaže tačan spisak.
       </P>
       <Callout kind="warn">
@@ -649,15 +661,19 @@ function DashboardChapter(): React.JSX.Element {
       <H2>Čeka unos troška</H2>
       <P>
         Zarada je tačna samo ako znamo trošak. Ako na nalogu postoji stavka kojoj trošak
-        nije upisan (npr. posebna usluga dodata ručno), nalog upada u listu{" "}
+        nije upisan (npr. posebna usluga dodata ručno), nalog upada na stranicu{" "}
         <Ui>Čeka unos troška</Ui>, a broj takvih naloga stoji u meniju. To vidi samo
-        administrator. Kad je lista prazna, brojevi o zaradi su pouzdani.
+        administrator. Kad je prazna, brojevi o zaradi su pouzdani.
       </P>
       <P>
-        Kad treba popuniti mnogo naloga odjednom, dugme <Ui>Masovni unos troškova</Ui>{" "}
-        otvara sve stavke bez troška u jednoj tabeli. Trošak se upisuje po jedinici, a
-        stavke istog naziva mogu dobiti isti trošak odjednom. Prazna polja se mogu popuniti
-        i kao procenat cene (npr. 60%). Na kraju se sve čuva jednim klikom.
+        Ta stranica je odmah tabela sa svim stavkama bez troška. Upišeš trošak po jedinici,
+        a <Ui>Enter</Ui> vodi na sledeće prazno polje. Stavke istog naziva mogu dobiti isti
+        trošak odjednom, a prazna polja se mogu popuniti i kao procenat cene (npr. 60%). Na
+        kraju se sve čuva jednim klikom.
+      </P>
+      <P>
+        Na samom nalogu klikni na oznaku <Ui>Čeka unos troška</Ui>: otvara se mali prozor
+        samo sa stavkama tog naloga kojima trošak fali.
       </P>
     </>
   );
@@ -671,7 +687,7 @@ function ModulesChapter(): React.JSX.Element {
   return (
     <>
       <P>
-        Osnovni Iris (nalozi, klijenti, katalog, kontrolna tabla) ima svako. Pored toga
+        Osnovni Iris (nalozi, klijenti, cenovnik, kontrolna tabla) ima svako. Pored toga
         postoje četiri <strong>modula</strong>, dodatka za firme kojima trebaju. Nova
         organizacija ih ima sve isključene, da ne bi dobila ekrane koje ne koristi.
       </P>
@@ -759,7 +775,7 @@ function ProcessesChapter(): React.JSX.Element {
       <Terms
         items={[
           { term: "Korak", body: "Jedna faza rada: sečenje, sklapanje, pakovanje. Na nalogu ima status: na čekanju, u toku, završeno ili preskočeno." },
-          { term: "Ulaz", body: "Materijal koji korak troši, sa planiranom i stvarnom količinom. Vezuje se za artikal iz kataloga." },
+          { term: "Ulaz", body: "Materijal koji korak troši, sa planiranom i stvarnom količinom. Vezuje se za artikal iz cenovnika." },
           { term: "Proizvod", body: "Ono što korak pravi. Može da bude i međuproizvod koji ide u sledeći korak." },
           { term: "Nusproizvod", body: "Ono što ostane sa strane: makulatura, okrajci, otpad." },
           { term: "Početni korak", body: "Oznaka za korak od kog posao kreće." },
@@ -993,7 +1009,7 @@ export const DOC_CHAPTERS: DocChapter[] = [
   { id: "prijava", title: "Prijava", summary: "Oznaka firme, „Zapamti me“, sesije i lozinke", group: "Za početak", icon: KeyRound, Content: SignInChapter },
   { id: "nalozi", title: "Radni nalozi", summary: "Broj, delovi, stavke, statusi, javni link", group: "Svaki dan", icon: ClipboardList, Content: WorkOrdersChapter },
   { id: "klijenti", title: "Klijenti i lokacije", summary: "Evidencija firmi i adresa za isporuku", group: "Svaki dan", icon: Users, Content: CustomersChapter },
-  { id: "katalog", title: "Katalog", summary: "Usluge, artikli, cene i istorija cena", group: "Svaki dan", icon: Package, Content: CatalogChapter },
+  { id: "katalog", title: "Cenovnik", summary: "Usluge, artikli, cene i istorija cena", group: "Svaki dan", icon: Package, Content: CatalogChapter },
   { id: "tabla", title: "Kontrolna tabla", summary: "Signali, pregled za operatera i finansije za admina", group: "Svaki dan", icon: LayoutDashboard, Content: DashboardChapter },
   { id: "moduli", title: "Šta su moduli", summary: "Dodaci koje firma može da uključi", group: "Moduli", icon: Puzzle, Content: ModulesChapter },
   { id: "magacin", title: "Magacin", summary: "Stanje, rezervisano, raspoloživo, prijem i popis", group: "Moduli", icon: Warehouse, module: "stock", Content: StockChapter },

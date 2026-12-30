@@ -1,4 +1,5 @@
 import { stripRichText } from '@/lib/rich-text'
+import { groupSpecialItems, specialItemKey } from '@/lib/special-items'
 import { isPasswordTooLong } from '@/lib/password'
 import { APP_VERSION } from '@/lib/app-version'
 import rawCustomers from '@/fixtures/customers.json'
@@ -707,6 +708,11 @@ function listFixtureWorkOrders(query: WorkOrderListQuery = {}): WorkOrderListRes
   return { items, total: result.total }
 }
 
+/** Every order, newest first. */
+function listAllOrders(): WorkOrder[] {
+  return [...workOrders].sort((a, b) => b.issueDate.localeCompare(a.issueDate))
+}
+
 function validateCreateInput(input: WorkOrder): void {
   if (
     input.clientName.trim() === '' ||
@@ -1074,6 +1080,24 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       items.sort((a, b) => a.name.localeCompare(b.name, 'sr'))
       const total = items.length
       return { items: paginate(items, query.limit, query.offset), total }
+    },
+
+    async getSpecialItems(query = {}) {
+      const term = query.q?.trim().toLowerCase() ?? ''
+      const items = groupSpecialItems(listAllOrders())
+        .map((group) => group.item)
+        .filter((item) => !query.kind || item.kind === query.kind)
+        .filter((item) => item.name.toLowerCase().includes(term))
+      return { items: paginate(items, query.limit, query.offset), total: items.length }
+    },
+
+    async getSpecialItemUses(kind, name) {
+      const key = specialItemKey(name)
+      return (
+        groupSpecialItems(listAllOrders()).find(
+          (group) => group.item.kind === kind && specialItemKey(group.item.name) === key,
+        ) ?? null
+      )
     },
 
     async getCatalogItemById(id) {

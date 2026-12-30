@@ -46,6 +46,12 @@ vars and must not be committed.
 - Domain types in `src/types/work-order.ts` — a contract-sync point with
   `iris-api/openapi.yaml`. See the contract-sync rule in the root
   [CLAUDE.md](../../CLAUDE.md).
+- **Work-order form layout**: `WorkOrderFormBar` (sticky: number, client, total, section links, cancel, save)
+  and `FormSection` (foldable). A folded section only hides its fields, so they stay mounted and validated; a
+  refused save opens every section with an error (`data-invalid`). Editing starts with client, priority,
+  document and notes folded. A new field needs `FieldShell` `error=` or its section will not open.
+- **Cost entry**: `/cost-review` is the entry table itself, and `CostEntryDialog` does the same for one order
+  (the tag on the order page). Both use `hooks/useCostEntry.ts`, `CostField` and `parseCost`.
 - Shop-wide **organization settings** (`src/types/settings.ts`) flow through
   `src/contexts/OrganizationContext.ts` (firm name, print layout and its derived PDF sections, billing/priority
   defaults, shipping-options toggle). Gate dependent form fields/columns/filters on

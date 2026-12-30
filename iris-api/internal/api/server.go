@@ -266,6 +266,8 @@ func (s *Server) Routes() http.Handler {
 		// full upsert.
 		protected.Put("/catalog-items/{id}", s.handleUpsertCatalogItem)
 		protected.Delete("/catalog-items/{id}", s.requireAdmin(s.handleDeleteCatalogItem))
+		protected.Get("/special-items", s.handleSpecialItems)
+		protected.Get("/special-items/uses", s.handleSpecialItemUses)
 		stock.Get("/stock", s.handleStockLevels)
 		stock.Get("/stock/movements", s.handleStockMovements)
 		stock.Post("/stock/receipts", s.handlePostStockReceipt)

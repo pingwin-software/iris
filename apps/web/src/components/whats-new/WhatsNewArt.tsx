@@ -195,7 +195,7 @@ const catalogPrices = (
     <rect className="hs-soft" x="20" y="64" width="50" height="4" />
     <path className={`hs-acc-line ${fx("draw", 15)}`} pathLength={1} d="M108 42 C130 42 132 30 150 30" />
     <rect className="hs-card" x="150" y="12" width="78" height="36" rx="2" />
-    <text className="hs-text hs-caps" x="158" y="25">KATALOG</text>
+    <text className="hs-text hs-caps" x="158" y="25">CENOVNIK</text>
     <text className={`hs-text hs-tnum ${fx("fade-out", 35)}`} x="220" y="40" textAnchor="end">1.200</text>
     <text className={`hs-text-strong hs-tnum hs-acc-text ${fx("fade", 35)}`} x="220" y="40" textAnchor="end">1.500</text>
     <g className={fx("pop", 55)}>
@@ -220,7 +220,7 @@ const catalogLinks = (
     <path className={`hs-acc-line ${fx("draw", 35)}`} pathLength={1} d="M122 46 C138 46 140 30 150 30" />
     <g className={fx("pop", 50)}>
       <rect className="hs-card" x="150" y="14" width="78" height="68" rx="2" />
-      <text className="hs-text hs-caps" x="158" y="27">KATALOG</text>
+      <text className="hs-text hs-caps" x="158" y="27">CENOVNIK</text>
       <rect className="hs-acc" x="158" y="36" width="54" height="5" />
       <rect className="hs-soft" x="158" y="48" width="60" height="4" />
       <rect className="hs-soft" x="158" y="58" width="44" height="4" />
@@ -319,7 +319,67 @@ const orderFormatting = (
   </>
 );
 
+/** Less scrolling: a long form slides under a bar that stays, then Save is pressed. */
+const lessScrolling = (
+  <>
+    <rect className="hs-card" x="50" y="6" width="140" height="84" rx="2" />
+    {[34, 48, 62, 76].map((y, row) => (
+      <rect key={y} className={`hs-mute ${fx("fade-out", 20 + row * 4)}`} x="60" y={y} width={110 - row * 14} height="6" />
+    ))}
+    {[34, 48, 62, 76].map((y, row) => (
+      <rect key={y} className={`hs-mute ${fx("slide", 34 + row * 4)}`} x="60" y={y} width={70 + row * 12} height="6" />
+    ))}
+    <rect className="hs-card" x="50" y="6" width="140" height="20" />
+    <text className="hs-text-strong" x="58" y="19.5">23.750 RSD</text>
+    <g className={fx("pop", 58)}>
+      <rect className="hs-acc" x="142" y="9.5" width="42" height="13" rx="1" />
+      <text className="hs-text-on" x="163" y="19" textAnchor="middle">✓</text>
+    </g>
+  </>
+);
+
+/** Quick costs: three empty fields fill in one after another, Enter between them. */
+const quickCosts = (
+  <>
+    {["400", "1.250", "90"].map((cost, row) => (
+      <g key={cost}>
+        <rect className="hs-mute" x="20" y={18 + row * 24} width={70 - row * 12} height="5" />
+        <rect className="hs-card" x="112" y={11 + row * 24} width="54" height="18" rx="1" />
+        <text className={`hs-text-strong ${fx("pop", 15 + row * 20)}`} x="160" y={23.5 + row * 24} textAnchor="end">{cost}</text>
+        {row < 2 && (
+          <text className={`hs-text hs-acc-text ${fx("fade", 25 + row * 20)}`} x="176" y={24 + row * 24}>↵</text>
+        )}
+      </g>
+    ))}
+    <g className={fx("pop", 72)}>
+      <rect className="hs-acc" x="184" y="59" width="40" height="18" rx="1" />
+      <text className="hs-text-on" x="204" y="71.5" textAnchor="middle">✓</text>
+    </g>
+  </>
+);
+
+/** Special items: the old name goes, the new one comes, with a tab of its own below. */
+const specialItems = (
+  <>
+    <text className={`hs-text ${fx("fade-out", 15)}`} x="20" y="22">Katalog</text>
+    <text className={`hs-text-strong ${fx("fade", 22)}`} x="20" y="22">Cenovnik</text>
+    <line className="hs-line" x1="20" y1="44" x2="220" y2="44" />
+    <text className="hs-text" x="20" y="39">Usluge</text>
+    <text className="hs-text" x="62" y="39">Artikli</text>
+    <text className={`hs-text-strong hs-acc-text ${fx("pop", 38)}`} x="104" y="39">Posebne stavke</text>
+    {[52, 66, 80].map((y, row) => (
+      <g key={y} className={fx("slide", 50 + row * 8)}>
+        <rect className="hs-mute" x="20" y={y} width={96 - row * 18} height="5" />
+        <rect className="hs-mute" x="190" y={y} width="30" height="5" />
+      </g>
+    ))}
+  </>
+);
+
 const SCENES: Record<WhatsNewId, React.JSX.Element> = {
+  lessScrolling,
+  quickCosts,
+  specialItems,
   holiday,
   printLayout,
   orderFormatting,

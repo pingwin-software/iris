@@ -332,7 +332,7 @@ Prijava:    /login/demo
   admin     %s
   operater  %s  (i ana.jovic, marko.petrovic, jelena.markovic, stefan.nikolic)
 Moduli:     Magacin, Procesi rada, Planiranje i Prisustvo uključeni
-Sadržaj:    %d klijenata (PIB/MB, kontakti, više lokacija), katalog sa zakazanom promenom cene
+Sadržaj:    %d klijenata (PIB/MB, kontakti, više lokacija), cenovnik sa zakazanom promenom cene
             i stavkama za čišćenje, magacin (početno stanje, 4 prijema, popis sa korekcijama),
             %d šablona procesa, %d završenih naloga iz protekle godine (fakture, profit),
             %d otvorenih naloga sa procesima, %d tipova mašina sa %d mašina, kvalifikacije,
@@ -691,7 +691,7 @@ Novi procesi prate magacin samo ako je modul Magacin bio uključen kad su nastal
 seed-demo pravi jednu "demo" organizaciju sa svim modulima (Magacin, Procesi rada, Planiranje,
 Prisustvo) i podacima koji pokazuju svaku funkciju aplikacije: naloge iz testdata/fixtures
 (samo korisnike, klijente i lokacije), podešavanja, logo, šifarnike, klijente sa PIB-om i
-kontaktima, katalog, magacin, šablone procesa, godinu završenih naloga, otvorene naloge sa
+kontaktima, cenovnik, magacin, šablone procesa, godinu završenih naloga, otvorene naloge sa
 procesima u svim statusima, prisustvo i planove, na /login/demo. Svi datumi su relativni u
 odnosu na dan pokretanja. Van produkcije prijava je admin / admin123 i operater / operater123.
 Kada je IRIS_ENV=production, lozinke se moraju zadati (IRIS_DEMO_ADMIN_PASSWORD i

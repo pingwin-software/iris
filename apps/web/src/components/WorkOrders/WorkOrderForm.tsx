@@ -9,7 +9,7 @@ import {
   type UseFormWatch,
 } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, Eye, EyeOff, ListPlus, Loader2, MapPin, Package, Pencil, Plus, Sparkles, Trash2, UserPlus, X } from "lucide-react";
+import { Check, EyeOff, ListPlus, Loader2, MapPin, Package, Pencil, Plus, Sparkles, Trash2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -57,9 +57,7 @@ import {
 import type { ComboboxItem } from "@/components/WorkOrders/SearchableCombobox";
 import {
   WORK_ORDER_SELECT_NONE_VALUE,
-  getWorkOrderStatusLabel,
   formatWorkOrderDate,
-  formatWorkOrderDateTime,
   formatWorkOrderPrice,
   getLocalIsoDate,
 } from "@/shared/utils/work-orders";
@@ -80,6 +78,9 @@ import {
   type AppliedPriceChange,
   type PriceSyncBaseline,
 } from "@/lib/work-orders/catalog-price-sync";
+import { FormSection, type FormSectionId } from "@/components/WorkOrders/FormSection";
+import { WorkOrderFormBar } from "@/components/WorkOrders/WorkOrderFormBar";
+import { specialItemKey, specialItemPath } from "@/lib/special-items";
 import { OpenOrdersPriceDialog } from "@/components/WorkOrders/OpenOrdersPriceDialog";
 import { useOrganization } from "@/hooks/useOrganization";
 import { WorkOrderPdfPreview } from "@/components/WorkOrders/WorkOrderPdfPreview";
@@ -120,33 +121,6 @@ interface WorkOrderFormProps {
    * preview so it shows the real reserved number instead of a placeholder.
    */
   previewOrderNumber?: string | null;
-}
-
-interface FormSectionProps {
-  title: string;
-  tourId?: string;
-  children: React.ReactNode;
-}
-
-function FormSection({
-  title,
-  tourId,
-  children,
-}: FormSectionProps): React.JSX.Element {
-  return (
-    <section
-      data-tour={tourId}
-      className="mb-6 border border-[color:var(--iris-border-soft)] bg-card"
-    >
-      <div
-        data-tour={tourId ? `${tourId}-heading` : undefined}
-        className="flex items-baseline gap-3 border-b border-[color:var(--iris-border-soft)] px-4 py-3.5 sm:px-6"
-      >
-        <span className="text-[13px] font-medium text-foreground">{title}</span>
-      </div>
-      <div className="px-4 py-5 sm:px-6 sm:py-6">{children}</div>
-    </section>
-  );
 }
 
 interface FieldShellProps {
@@ -342,6 +316,8 @@ function normalizeInvoiceLineItem(
 }
 
 const ERROR_FIELD_IDS: Partial<Record<string, string>> = {
+  // The name comes from the registry picker.
+  clientName: "customerId",
   "internalNotes.0.id": "internalNotes.0.body",
   "internalNotes.0.visibility": "internalNotes.0.body",
   "internalNotes.0.author": "internalNotes.0.body",
@@ -613,7 +589,7 @@ export function WorkOrderForm({
     watch,
     setValue,
     getValues,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, submitCount },
   } = useForm<WorkOrderFormValues>({
     resolver: zodResolver(workOrderFormSchema),
     defaultValues,
@@ -654,7 +630,7 @@ export function WorkOrderForm({
     name: "shipping.packages",
   });
 
-  const { optionsFor } = useEnumValues();
+  const { optionsFor, labelFor } = useEnumValues();
   // Admin-added units of measure, selectable on any line kind.
   const customInvoiceUnitOptions = optionsFor("invoiceUnit")
     .filter((option) => !option.isBuiltin)
@@ -1200,6 +1176,14 @@ export function WorkOrderForm({
     ),
   );
 
+  // A special line has a page only once an order with it is saved.
+  const savedSpecialPath = (line: (typeof invoiceLineItems)[number] | undefined): string | null => {
+    const saved = initialData?.invoiceDraft.lineItems.find((item) => item.id === line?.id);
+    if (!line || !saved || saved.catalogItemId || saved.kind !== line.kind) return null;
+    if (specialItemKey(saved.description) !== specialItemKey(line.description)) return null;
+    return specialItemPath(line.kind, line.description);
+  };
+
   // Shown after an admin's save changed catalog prices that other open orders use.
   const [openOrdersPrompt, setOpenOrdersPrompt] = useState<{
     changes: AppliedPriceChange[];
@@ -1231,10 +1215,7 @@ export function WorkOrderForm({
           ),
         },
       });
-      // Only an admin's price edits update the catalog (the API also refuses
-      // price changes from anyone else).
       if (!saved) return;
-      let finalOrder = saved;
       // Only an admin's pricing reaches the catalog (the API also refuses
       // price changes from anyone else).
       if (isAdmin) {
@@ -1247,27 +1228,22 @@ export function WorkOrderForm({
           ]),
         );
         try {
-          const result = await syncCatalogFromOrder({
-            order: saved,
+          const changes = await syncCatalogFromOrder({
             lines,
             billingDocumentType: values.billingDocumentType,
             baseline,
           });
-          finalOrder = result.order;
-          if (result.created > 0) {
-            toast.success(t("workOrders.form.catalogItemsCreated", { count: result.created }));
-          }
-          if (result.changes.length > 0) {
+          if (changes.length > 0) {
             toast.success(
-              t("workOrders.form.catalogPricesUpdated", { count: result.changes.length }),
+              t("workOrders.form.catalogPricesUpdated", { count: changes.length }),
             );
             const openOrders = await findOpenOrdersWithItems(
-              result.changes.map((change) => change.catalogItemId),
+              changes.map((change) => change.catalogItemId),
               saved.id,
             );
             if (openOrders.length > 0) {
               // Navigation waits for the admin's answer in the dialog.
-              setOpenOrdersPrompt({ changes: result.changes, orders: openOrders, order: finalOrder });
+              setOpenOrdersPrompt({ changes, orders: openOrders, order: saved });
               return;
             }
           }
@@ -1275,11 +1251,82 @@ export function WorkOrderForm({
           toast.error(t("workOrders.form.catalogPricesUpdateError"));
         }
       }
-      onSaved?.(finalOrder);
+      onSaved?.(saved);
     } finally {
       setSubmitting(false);
     }
   };
+
+  // Editing starts with the everyday parts open and the rest folded to one line;
+  // a new order folds only the priority, which has a default, and the notes.
+  const [openSections, setOpenSections] = useState<Record<FormSectionId, boolean>>({
+    client: !isEdit,
+    items: true,
+    job: true,
+    assignment: false,
+    document: !isEdit,
+    notes: false,
+  });
+  const setSectionOpen = useCallback((id: FormSectionId, open: boolean): void => {
+    setOpenSections((prev) => (prev[id] === open ? prev : { ...prev, [id]: open }));
+  }, []);
+  const openSectionOf = useCallback(
+    (element: Element | null): void => {
+      const id = element?.closest<HTMLElement>("[data-form-section]")?.dataset.formSection;
+      if (id) setSectionOpen(id as FormSectionId, true);
+    },
+    [setSectionOpen],
+  );
+  const jumpToSection = (id: FormSectionId): void => {
+    setSectionOpen(id, true);
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(`work-order-section-${id}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+  // After a refused save, open every folded section that has an error in it.
+  const formRef = useRef<HTMLFormElement | null>(null);
+  useEffect(() => {
+    if (submitCount === 0) return;
+    formRef.current?.querySelectorAll('[data-invalid="true"]').forEach(openSectionOf);
+  }, [submitCount, openSectionOf]);
+
+  const [
+    summaryPriority,
+    summaryDocument,
+    summaryPaid,
+    summaryDelivery,
+    summaryNote,
+    summaryDescription,
+  ] = watch([
+    "assignment.priority",
+    "billingDocumentType",
+    "isPaid",
+    "shipping.deliveryMethod",
+    "note",
+    "jobDescription",
+  ]);
+  const sectionSummaries: Record<FormSectionId, string> = {
+    client: selectedClientName,
+    items: t("workOrders.form.itemsSummary", { count: invoiceLineItems.length }),
+    job: stripRichText(summaryDescription),
+    assignment: labelFor("priority", summaryPriority),
+    document: [
+      summaryDocument && labelFor("billingDocumentType", summaryDocument),
+      summaryPaid && t("workOrders.form.paidLabel"),
+      summaryDelivery && labelFor("deliveryMethod", summaryDelivery),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    notes: stripRichText(summaryNote),
+  };
+  const sectionProps = (id: FormSectionId) => ({
+    id,
+    open: openSections[id],
+    onOpenChange: setSectionOpen,
+    summary: sectionSummaries[id],
+  });
 
   const handleInvalidSubmit = (
     submitErrors: FieldErrors<WorkOrderFormValues>,
@@ -1288,6 +1335,7 @@ export function WorkOrderForm({
 
     const targetId = getFirstWorkOrderFormErrorTarget(submitErrors);
     if (!targetId) return;
+    openSectionOf(document.getElementById(targetId));
 
     window.requestAnimationFrame(() => {
       const target = document.getElementById(targetId);
@@ -1393,6 +1441,7 @@ export function WorkOrderForm({
 
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit(handleFormSubmit, handleInvalidSubmit)}
       // grid-cols-[minmax(0,1fr)]: on phones the implicit column would size to
       // its widest child and push every section past the screen edge.
@@ -1404,40 +1453,22 @@ export function WorkOrderForm({
           : ""
       }`}
     >
+      <WorkOrderFormBar
+        orderNumber={initialData?.orderNumber ?? previewOrderNumber ?? null}
+        clientName={selectedClientName}
+        total={lineItemsTotal}
+        submitting={submitting}
+        readOnly={readOnly}
+        onJump={jumpToSection}
+        onCancel={onCancel}
+        onShowPreview={showPreview ? undefined : () => setShowPreview(true)}
+      />
       {/* A disabled fieldset natively disables every nested control, giving a
           read-only view when another operator holds the edit lock. */}
       <fieldset disabled={readOnly} className="contents">
       <div className={showPreview ? (isAdmin ? "xl:pr-10" : "lg:pr-10") : ""}>
-        {isEdit && initialData && (
-          <div className="mb-6 flex flex-wrap gap-x-10 gap-y-4 border border-[color:var(--iris-border-soft)] bg-card px-4 py-4 text-[12px] sm:mb-8 sm:px-6">
-            <div>
-              <div className="text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-                Broj naloga
-              </div>
-              <div className="tnum mt-1 text-foreground">
-                {initialData.orderNumber}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-                Status
-              </div>
-              <div className="mt-1 text-foreground">
-                {getWorkOrderStatusLabel(initialData.status)}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-                Kreiran
-              </div>
-              <div className="tnum mt-1 text-foreground">
-                {formatWorkOrderDateTime(initialData.createdAt)}
-              </div>
-            </div>
-          </div>
-        )}
-
         <FormSection
+          {...sectionProps("client")}
           title={t("workOrders.form.sectionClient")}
           tourId="work-order-client"
         >
@@ -1448,6 +1479,7 @@ export function WorkOrderForm({
               // PIB/MB live in the registry details panel below, so the picker
               // hint only guides selection while no client is chosen.
               hint={selectedCustomer ? undefined : t("workOrders.form.clientSearchHint")}
+              error={errors.clientName?.message}
             >
               <AsyncCombobox
                 triggerId="customerId"
@@ -1827,6 +1859,7 @@ export function WorkOrderForm({
         </FormSection>
 
         <FormSection
+          {...sectionProps("items")}
           title={t("workOrders.form.sectionItems")}
           tourId="work-order-items"
         >
@@ -2059,13 +2092,10 @@ export function WorkOrderForm({
                                 {t("workOrders.form.catalogBadge")}
                               </a>
                             ) : (
-                              <span
-                                title={t("workOrders.form.specialBadgeHint")}
-                                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-2 text-[10px] font-medium uppercase tracking-[0.4px] text-[color:var(--iris-ink-soft)]"
-                              >
-                                <Sparkles className="h-3 w-3" />
-                                {t("workOrders.form.specialBadge")}
-                              </span>
+                              <SpecialBadge
+                                path={savedSpecialPath(invoiceLineItems[index])}
+                                name={stripRichText(invoiceLineItems[index]?.description)}
+                              />
                             )}
                             {isEditingLine ? (
                               <Controller
@@ -2381,6 +2411,7 @@ export function WorkOrderForm({
         </FormSection>
 
         <FormSection
+          {...sectionProps("job")}
           title={t("workOrders.form.sectionJob")}
           tourId="work-order-job"
         >
@@ -2499,7 +2530,7 @@ export function WorkOrderForm({
         </FormSection>
 
         {priorityDefaults.allowOverride && (
-        <FormSection title={t("workOrders.form.sectionAssignment")}>
+        <FormSection {...sectionProps("assignment")} title={t("workOrders.form.sectionAssignment")}>
           <div className="grid gap-x-6 gap-y-5 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
             <FieldShell id="assignment.priority" label={t("workOrders.form.priority")}>
               <Controller
@@ -2529,7 +2560,7 @@ export function WorkOrderForm({
         </FormSection>
         )}
 
-        <FormSection title={t("workOrders.form.sectionDocument")}>
+        <FormSection {...sectionProps("document")} title={t("workOrders.form.sectionDocument")}>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             {/* Tip dokumenta: faktura / otkup / profaktura out of the box, plus
                 any type the shop added to the `billingDocumentType` managed
@@ -2873,7 +2904,7 @@ export function WorkOrderForm({
             The free-text Napomena sits beside it: the printed nalog has always
             had a NAPOMENA box, so the shop needs somewhere to fill it in. The
             Interna beleška field stays removed. */}
-        <FormSection title={t("workOrders.form.sectionFinanceNotes")}>
+        <FormSection {...sectionProps("notes")} title={t("workOrders.form.sectionFinanceNotes")}>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <FieldShell
               id="price"
@@ -2922,75 +2953,41 @@ export function WorkOrderForm({
         </FormSection>
       </div>
 
-      <aside className="bg-card p-4 sm:p-8 xl:sticky xl:top-0 xl:self-start xl:border-l xl:border-border">
-        {/* The PDF preview is a wide document render, so it only shows from xl
-            up; between lg and xl the narrower text summary stands in. Both roles
-            get the preview — the API strips money from an operator's render.
-            The toggle hides it entirely; submit/cancel stay visible. */}
-        {showPreview && (
-          <>
-            <div className="hidden xl:block">
-              <div className="mb-2 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setShowPreview(false)}
-                  aria-label={t("workOrders.form.previewHide")}
-                  title={t("workOrders.form.previewHide")}
-                  className="iris-focusable iris-press flex items-center gap-1.5 bg-transparent p-0 text-[11px] text-[color:var(--iris-ink-mute)] hover:text-foreground"
-                >
-                  <EyeOff className="h-3.5 w-3.5" />
-                  {t("workOrders.form.previewHide")}
-                </button>
-              </div>
-              <WorkOrderPdfPreview
-                watch={watch}
-                initialData={initialData}
-                previewOrderNumber={previewOrderNumber}
-              />
-            </div>
-            {!isAdmin && (
-              <div className="hidden lg:block xl:hidden">
-                <SummaryPanel watch={watch} isEdit={isEdit} isAdmin={isAdmin} />
-              </div>
-            )}
-          </>
-        )}
-
-        {!showPreview && (
-          <div className="mb-4 hidden justify-end xl:flex">
-            <button
-              type="button"
-              onClick={() => setShowPreview(true)}
-              className="iris-focusable iris-press flex items-center gap-1.5 bg-transparent p-0 text-[11px] text-[color:var(--iris-ink-mute)] hover:text-foreground"
-            >
-              <Eye className="h-3.5 w-3.5" />
-              {t("workOrders.form.previewShow")}
-            </button>
-          </div>
-        )}
-
-        <div
-          data-tour="work-order-actions"
-          className="mt-6 flex flex-col gap-2"
+      {/* The PDF preview is a wide document render, so it only shows from xl
+          up; between lg and xl the narrower text summary stands in for
+          operators. */}
+      {showPreview && (
+        <aside
+          className={`hidden self-start border-border bg-card p-6 xl:sticky xl:top-16 xl:block xl:border-l ${
+            isAdmin ? "" : "lg:block"
+          }`}
         >
-          <button
-            type="submit"
-            disabled={submitting}
-            className="iris-focusable iris-press flex items-center justify-center gap-2 bg-foreground px-4 py-[11px] text-[12px] font-medium tracking-[0.3px] text-background hover:bg-foreground/90 disabled:opacity-60"
-          >
-            {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            {t("workOrders.form.submit")}
-          </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={submitting}
-            className="iris-focusable iris-press bg-transparent py-2 text-[11px] text-[color:var(--iris-ink-mute)] hover:text-foreground"
-          >
-            {t("workOrders.form.cancel")}
-          </button>
-        </div>
-      </aside>
+          <div className="hidden xl:block">
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowPreview(false)}
+                aria-label={t("workOrders.form.previewHide")}
+                title={t("workOrders.form.previewHide")}
+                className="iris-focusable iris-press flex items-center gap-1.5 bg-transparent p-0 text-[11px] text-[color:var(--iris-ink-mute)] hover:text-foreground"
+              >
+                <EyeOff className="h-3.5 w-3.5" />
+                {t("workOrders.form.previewHide")}
+              </button>
+            </div>
+            <WorkOrderPdfPreview
+              watch={watch}
+              initialData={initialData}
+              previewOrderNumber={previewOrderNumber}
+            />
+          </div>
+          {!isAdmin && (
+            <div className="hidden lg:block xl:hidden">
+              <SummaryPanel watch={watch} isEdit={isEdit} isAdmin={isAdmin} />
+            </div>
+          )}
+        </aside>
+      )}
       </fieldset>
       {openOrdersPrompt && (
         <OpenOrdersPriceDialog
@@ -3004,6 +3001,42 @@ export function WorkOrderForm({
         />
       )}
     </form>
+  );
+}
+
+/**
+ * Marks a line typed by hand. Once the line is on the saved order it opens the
+ * item among the special items, in a new tab so the edit is not lost.
+ */
+function SpecialBadge({ path, name }: { path: string | null; name: string }): React.JSX.Element {
+  const { t } = useTranslation();
+  const className =
+    "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-2 text-[10px] font-medium uppercase tracking-[0.4px] text-[color:var(--iris-ink-soft)]";
+  const content = (
+    <>
+      <Sparkles className="h-3 w-3" />
+      {t("workOrders.form.specialBadge")}
+    </>
+  );
+  if (!path) {
+    return (
+      <span title={t("workOrders.form.specialBadgeHint")} className={className}>
+        {content}
+      </span>
+    );
+  }
+  const label = t("workOrders.form.openSpecialItem", { name });
+  return (
+    <a
+      href={path}
+      target="_blank"
+      rel="noopener"
+      title={label}
+      aria-label={label}
+      className={`iris-focusable ${className} hover:text-foreground hover:underline`}
+    >
+      {content}
+    </a>
   );
 }
 

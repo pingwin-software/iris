@@ -14,7 +14,13 @@ import type {
   WorkOrder,
   WorkOrderListQuery,
   WorkOrderListResult,
+  InvoiceLineItemKind,
 } from '@/types/work-order'
+import type {
+  SpecialItemDetail,
+  SpecialItemListResult,
+  SpecialItemQuery,
+} from '@/types/special-items'
 import type { ClientAttentionRow, DashboardData, DashboardQuery } from '@/types/dashboard'
 import type {
   CatalogCleanupFilter,
@@ -702,6 +708,31 @@ export function createHttpApi(baseUrl: string, baseFetch: FetchLike = fetch): Wi
       )
       const result = await readJSON<CatalogItemListResult>(response)
       return { items: readArray(result?.items), total: result?.total ?? 0 }
+    },
+
+    async getSpecialItems(query: SpecialItemQuery = {}) {
+      const params = new URLSearchParams()
+      if (query.kind) params.set('kind', query.kind)
+      if (query.q) params.set('q', query.q)
+      if (query.limit !== undefined) params.set('limit', String(query.limit))
+      if (query.offset !== undefined) params.set('offset', String(query.offset))
+      const search = params.toString()
+      const response = await fetchImpl(
+        url(`/special-items${search ? `?${search}` : ''}`),
+        credentialedRequest(),
+      )
+      const result = await readJSON<SpecialItemListResult>(response)
+      return { items: readArray(result?.items), total: result?.total ?? 0 }
+    },
+
+    async getSpecialItemUses(kind: InvoiceLineItemKind, name: string) {
+      const params = new URLSearchParams({ kind, name })
+      const response = await fetchImpl(
+        url(`/special-items/uses?${params.toString()}`),
+        credentialedRequest(),
+      )
+      if (response.status === 404) return null
+      return readJSON<SpecialItemDetail>(response)
     },
 
     async getCatalogItemById(id: string) {

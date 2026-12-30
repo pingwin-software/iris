@@ -92,7 +92,7 @@ describe('StockHistoryPage', () => {
     expect(within(rows[1]).getByText('+50 tabak')).toBeInTheDocument()
     expect(within(rows[1]).getByText('OT-15')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Početno stanje')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Stavka kataloga' })).toHaveAttribute('href', '/catalog/cat-4')
+    expect(screen.getByRole('link', { name: 'Stavka cenovnika' })).toHaveAttribute('href', '/catalog/cat-4')
   })
 
   it('shows not found for a service or unknown id', async () => {

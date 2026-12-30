@@ -1,8 +1,6 @@
-import { stripRichText } from "@/lib/rich-text";
 import {
   addVat,
   billingDocumentIncludesVat,
-  DEFAULT_VAT_TYPE,
   removeVat,
   vatRateForTaxGroup,
 } from "@/shared/utils/vat";
@@ -19,10 +17,7 @@ import type {
 export interface PriceSyncLine {
   id: string;
   kind: InvoiceLineItemKind;
-  description?: string;
-  unit?: string;
   unitPrice: number;
-  unitCost?: number | null;
   catalogItemId?: string | null;
 }
 
@@ -141,25 +136,6 @@ export function collectCatalogPriceChanges(params: {
   }));
 }
 
-/**
- * Special (ad-hoc) lines an admin priced in this save: new ones, or saved ones
- * whose price changed. Lines without a name or a price are skipped.
- */
-export function collectSpecialLinesToCatalog(params: {
-  lines: PriceSyncLine[];
-  billingDocumentType: BillingDocumentType | null;
-  baseline: ReadonlyMap<string, PriceSyncBaseline>;
-}): PriceSyncLine[] {
-  const rate = vatRateForTaxGroup(DEFAULT_VAT_TYPE);
-  return params.lines.filter(
-    (line) =>
-      !line.catalogItemId &&
-      stripRichText(line.description).trim() !== "" &&
-      (Number(line.unitPrice) || 0) > 0 &&
-      priceWasSet(line, params.billingDocumentType, params.baseline, rate),
-  );
-}
-
 function catalogItemInput(item: CatalogItem, salePrice: number): CatalogItemInput {
   return {
     code: item.code,
@@ -176,7 +152,7 @@ function catalogItemInput(item: CatalogItem, salePrice: number): CatalogItemInpu
   };
 }
 
-function catalogKindFor(kind: InvoiceLineItemKind): CatalogItemKind {
+export function catalogKindFor(kind: InvoiceLineItemKind): CatalogItemKind {
   return kind === "goods" ? "article" : "service";
 }
 
@@ -192,7 +168,7 @@ function appliedChange(item: CatalogItem, salePrice: number): AppliedPriceChange
 }
 
 /** An existing catalog item with the same name (any case) and kind, if any. */
-async function findCatalogItemByName(
+export async function findCatalogItemByName(
   name: string,
   kind: CatalogItemKind,
 ): Promise<CatalogItem | null> {
@@ -203,88 +179,22 @@ async function findCatalogItemByName(
   );
 }
 
-export interface CatalogSyncResult {
-  /** Catalog prices changed by this save (edited catalog lines, and special
-   * lines matched to an existing item by name). */
-  changes: AppliedPriceChange[];
-  /** Catalog items created from special lines. */
-  created: number;
-  /** The saved order, with special lines linked to their catalog item. */
-  order: WorkOrder;
-}
-
 /**
- * Writes an admin's pricing back to the catalog after the order is saved:
- * - an edited catalog line's price becomes the item's sale price (net, effective today);
- * - a special line priced in this save becomes a catalog item (or updates the
- *   item of the same name and kind) and the line is linked to it.
- * Throws if any write failed (after trying the rest).
+ * Writes an admin's pricing back to the catalog after the order is saved: an
+ * edited catalog line's price becomes the item's sale price (net, effective
+ * today). Special lines stay special; an admin moves them to the catalog from
+ * their own page (lib/special-items.ts). Resolves with the changed prices and
+ * throws if any write failed (after trying the rest).
  */
 export async function syncCatalogFromOrder(params: {
-  order: WorkOrder;
   lines: PriceSyncLine[];
   billingDocumentType: BillingDocumentType | null;
   baseline: ReadonlyMap<string, PriceSyncBaseline>;
-}): Promise<CatalogSyncResult> {
+}): Promise<AppliedPriceChange[]> {
   const { lines, billingDocumentType, baseline } = params;
-  let order = params.order;
   const changes = new Map<string, AppliedPriceChange>();
-  let created = 0;
   let failure: unknown = null;
 
-  // 1. Special lines → catalog items, linked back onto the order.
-  const links = new Map<string, string>();
-  for (const line of collectSpecialLinesToCatalog({ lines, billingDocumentType, baseline })) {
-    try {
-      const kind = catalogKindFor(line.kind);
-      // The catalog keeps the plain name; bold belongs to this order only.
-      const name = stripRichText(line.description).trim();
-      const existing = await findCatalogItemByName(name, kind);
-      const rate = vatRateForTaxGroup(existing?.taxGroup ?? DEFAULT_VAT_TYPE);
-      const salePrice = netCatalogPrice(line.unitPrice, line.kind, billingDocumentType, rate);
-      if (existing) {
-        if (existing.salePrice === null || !samePrice(existing.salePrice, salePrice)) {
-          await window.api.updateCatalogItem(existing.id, catalogItemInput(existing, salePrice));
-          changes.set(existing.id, appliedChange(existing, salePrice));
-        }
-        links.set(line.id, existing.id);
-      } else {
-        const item = await window.api.createCatalogItem({
-          code: "",
-          name,
-          kind,
-          unit: line.unit || "kom",
-          purchasePrice: line.unitCost ?? null,
-          salePrice,
-          barcode: null,
-          taxGroup: DEFAULT_VAT_TYPE,
-          description: null,
-          isActive: true,
-        });
-        created += 1;
-        links.set(line.id, item.id);
-      }
-    } catch (error) {
-      failure ??= error;
-    }
-  }
-  if (links.size > 0) {
-    try {
-      const linked = await window.api.updateWorkOrder(order.id, {
-        invoiceDraft: {
-          ...order.invoiceDraft,
-          lineItems: order.invoiceDraft.lineItems.map((line) =>
-            links.has(line.id) ? { ...line, catalogItemId: links.get(line.id)! } : line,
-          ),
-        },
-      });
-      if (linked) order = linked;
-    } catch (error) {
-      failure ??= error;
-    }
-  }
-
-  // 2. Edited catalog lines → the item's sale price.
   const ids = [
     ...new Set(lines.map((line) => line.catalogItemId).filter((id): id is string => Boolean(id))),
   ];
@@ -308,7 +218,7 @@ export async function syncCatalogFromOrder(params: {
   }
 
   if (failure) throw failure;
-  return { changes: [...changes.values()], created, order };
+  return [...changes.values()];
 }
 
 /** Open orders (other than `excludeOrderId`) with a line on any of these items. */

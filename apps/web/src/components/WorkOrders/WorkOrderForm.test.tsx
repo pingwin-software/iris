@@ -85,13 +85,18 @@ describe("getFirstWorkOrderFormErrorTarget", () => {
 
   it("returns the direct field path for top-level fields", () => {
     const errors = {
-      clientName: {
-        type: "too_small",
-        message: "Naziv klijenta je obavezan",
-      },
+      jobDescription: { type: "too_small", message: "Opis posla je obavezan" },
     } as FieldErrors<WorkOrderFormValues>;
 
-    expect(getFirstWorkOrderFormErrorTarget(errors)).toBe("clientName");
+    expect(getFirstWorkOrderFormErrorTarget(errors)).toBe("jobDescription");
+  });
+
+  it("points a missing client at the registry picker", () => {
+    const errors = {
+      clientName: { type: "too_small", message: "Naziv klijenta je obavezan" },
+    } as FieldErrors<WorkOrderFormValues>;
+
+    expect(getFirstWorkOrderFormErrorTarget(errors)).toBe("customerId");
   });
 
   it("maps hidden note metadata errors to the visible note textarea", () => {

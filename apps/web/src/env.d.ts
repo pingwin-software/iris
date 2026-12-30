@@ -6,6 +6,7 @@ import type {
   EditLockResult,
   EnumValue,
   EnumValueInput,
+  InvoiceLineItemKind,
   Location,
   PublicWorkOrderStatus,
   ReservedOrderNumber,
@@ -26,6 +27,11 @@ import type {
   CatalogItemListResult,
   CatalogItemQuery,
 } from '@/types/catalog'
+import type {
+  SpecialItemDetail,
+  SpecialItemListResult,
+  SpecialItemQuery,
+} from '@/types/special-items'
 import type {
   LoginLogoInfo,
   LoginLogoUpload,
@@ -151,6 +157,11 @@ declare global {
       updateEnumValue: (id: string, input: EnumValueInput) => Promise<EnumValue>
       deleteEnumValue: (id: string) => Promise<{ success: boolean }>
       getCatalogItems: (query?: CatalogItemQuery) => Promise<CatalogItemListResult>
+      getSpecialItems: (query?: SpecialItemQuery) => Promise<SpecialItemListResult>
+      getSpecialItemUses: (
+        kind: InvoiceLineItemKind,
+        name: string,
+      ) => Promise<SpecialItemDetail | null>
       getCatalogItemById: (id: string) => Promise<CatalogItem | null>
       getCatalogItemCostHistory: (id: string) => Promise<CatalogItemCost[]>
       createCatalogItem: (input: CatalogItemInput) => Promise<CatalogItem>

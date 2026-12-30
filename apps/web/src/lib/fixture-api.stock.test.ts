@@ -138,7 +138,7 @@ describe('fixture stock ledger', () => {
       'Količina mora biti veća od nule.',
     )
     await expect(api.postStockReceipt({ lines: [{ catalogItemId: 'cat-1', quantity: 1 }] })).rejects.toThrow(
-      'Artikal nije pronađen u katalogu.',
+      'Artikal nije pronađen u cenovniku.',
     )
     await expect(
       api.postStockReceipt({ lines: [{ catalogItemId: PAPER, quantity: 1 }, { catalogItemId: PAPER, quantity: 2 }] }),
@@ -199,7 +199,7 @@ describe('fixture stock ledger', () => {
     }
     await expect(
       api.updateWorkOrderProcess(OPEN_ORDER, { graph: withNode({ catalogItemId: 'cat-1' }) }),
-    ).rejects.toMatchObject({ status: 422, message: 'Artikal nije pronađen u katalogu.' })
+    ).rejects.toMatchObject({ status: 422, message: 'Artikal nije pronađen u cenovniku.' })
     await expect(
       api.updateWorkOrderProcess(OPEN_ORDER, { graph: withNode({ catalogItemId: 'nope' }) }),
     ).rejects.toMatchObject({ status: 422 })

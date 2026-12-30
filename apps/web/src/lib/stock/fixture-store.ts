@@ -22,7 +22,7 @@ import { MAX_COUNT_LINES, MAX_RECEIPT_LINES } from '@/types/stock'
 const MESSAGES = {
   loginRequired: 'Prijava je obavezna.',
   adminOnly: 'Potrebna je administratorska uloga.',
-  articleMissing: 'Artikal nije pronađen u katalogu.',
+  articleMissing: 'Artikal nije pronađen u cenovniku.',
   quantityPositive: 'Količina mora biti veća od nule.',
   countNegative: 'Izbrojana količina ne može biti negativna.',
   duplicate: 'Artikal se ponavlja.',

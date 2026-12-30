@@ -31,7 +31,7 @@ func (s *Server) handleCatalogItems(w http.ResponseWriter, r *http.Request) {
 	if raw := values.Get("ids"); raw != "" {
 		ids, ok := parseCatalogIDs(raw)
 		if !ok {
-			writeAPIError(w, r, http.StatusUnprocessableEntity, "Previše stavki kataloga u jednom zahtevu.", nil)
+			writeAPIError(w, r, http.StatusUnprocessableEntity, "Previše stavki cenovnika u jednom zahtevu.", nil)
 			return
 		}
 		if len(ids) == 0 {
@@ -129,7 +129,7 @@ func (s *Server) handleCatalogItemByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if item == nil {
-		writeAPIError(w, r, http.StatusNotFound, "Stavka kataloga nije pronađena.", nil)
+		writeAPIError(w, r, http.StatusNotFound, "Stavka cenovnika nije pronađena.", nil)
 		return
 	}
 	if !isAdmin(r) {
@@ -252,7 +252,7 @@ func (s *Server) updateCatalogItemKind(w http.ResponseWriter, r *http.Request, k
 		return
 	}
 	if existing == nil {
-		writeAPIError(w, r, http.StatusNotFound, "Stavka kataloga nije pronađena.", nil)
+		writeAPIError(w, r, http.StatusNotFound, "Stavka cenovnika nije pronađena.", nil)
 		return
 	}
 	existing.Kind = kind

@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ChevronRight, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { Pager } from "@/components/Pager";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { CatalogCleanupDialog } from "@/components/Catalog/CatalogCleanupDialog";
+import { SpecialItemsList } from "@/components/Catalog/SpecialItemsList";
 import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useCatalogItems } from "@/hooks/useCatalogItems";
@@ -14,6 +15,7 @@ import { formatStockQuantity } from "@/lib/stock/format";
 import type { CatalogItemKind } from "@/types/catalog";
 
 type KindFilter = "all" | CatalogItemKind;
+type CatalogTab = KindFilter | "special";
 
 const CATALOG_PAGE_SIZE = 25;
 
@@ -24,13 +26,17 @@ function CatalogPage(): React.JSX.Element {
   const { modules } = useOrganization();
   const isAdmin = currentUser.role === "admin";
 
-  const kindTabs: TabItem<KindFilter>[] = [
+  const tabs: TabItem<CatalogTab>[] = [
     { value: "service", label: t("catalog.tabService") },
     { value: "article", label: t("catalog.tabArticle") },
     { value: "all", label: t("catalog.tabAll") },
+    { value: "special", label: t("catalog.special.tab") },
   ];
 
-  const [kindFilter, setKindFilter] = useState<KindFilter>("all");
+  // The tab lives in the URL, so Back from an item returns to the same list.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = tabs.find(({ value }) => value === searchParams.get("tab"))?.value ?? "all";
+  const kindFilter: KindFilter = tab === "special" ? "all" : tab;
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const query = useMemo(
@@ -60,10 +66,13 @@ function CatalogPage(): React.JSX.Element {
   );
 
   // Any filter/search change resets to the first page.
-  const changeKind = useCallback((next: KindFilter) => {
-    setKindFilter(next);
-    setPage(0);
-  }, []);
+  const changeTab = useCallback(
+    (next: CatalogTab) => {
+      setSearchParams(next === "all" ? {} : { tab: next }, { replace: true });
+      setPage(0);
+    },
+    [setSearchParams],
+  );
   const changeSearch = useCallback((next: string) => {
     setSearch(next);
     setPage(0);
@@ -72,12 +81,9 @@ function CatalogPage(): React.JSX.Element {
   return (
     <>
       <div className="space-y-8">
-        <div className="animate-iris-enter flex flex-wrap items-end justify-between gap-4 border-b border-border px-5 pt-7 pb-5 sm:px-8 lg:px-10">
+        <div className="animate-iris-enter flex flex-wrap items-end justify-between gap-4 border-b border-border px-5 pt-5 pb-4 sm:px-8 lg:px-10">
           <div>
-            <div className="text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-              {t("catalog.eyebrow")}
-            </div>
-            <h1 className="mt-1 text-[30px] font-normal tracking-[-0.8px] text-foreground">
+            <h1 className="text-[24px] font-normal tracking-[-0.5px] text-foreground">
               {t("catalog.title")}
             </h1>
             <div className="mt-1 text-[12px] text-[color:var(--iris-ink-soft)]">
@@ -111,9 +117,10 @@ function CatalogPage(): React.JSX.Element {
         <div className="space-y-4 px-5 pb-8 sm:px-8">
           <div className="flex flex-wrap items-center gap-3">
             <Tabs
-              tabs={kindTabs}
-              value={kindFilter}
-              onValueChange={changeKind}
+              tabs={tabs}
+              value={tab}
+              onValueChange={changeTab}
+              className="flex-wrap"
               aria-label={t("catalog.filterAria")}
             />
             <div className="relative ml-auto min-w-[220px] flex-1 sm:max-w-xs">
@@ -127,6 +134,9 @@ function CatalogPage(): React.JSX.Element {
             </div>
           </div>
 
+          {tab === "special" ? (
+            <SpecialItemsList search={search.trim()} isAdmin={isAdmin} />
+          ) : (
           <section className="min-w-0 border border-border bg-card">
             <div className="flex items-center justify-between border-b border-border px-4 py-3 text-[13px] font-medium">
               <span>{t("catalog.items")}</span>
@@ -215,6 +225,7 @@ function CatalogPage(): React.JSX.Element {
               />
             )}
           </section>
+          )}
         </div>
       </div>
 

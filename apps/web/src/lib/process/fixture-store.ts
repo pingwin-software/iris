@@ -33,7 +33,7 @@ const MESSAGES = {
   orderMissing: 'Radni nalog nije pronađen.',
   orderHasProcess: 'Radni nalog već ima proces.',
   tenantMissing: 'Organizacija nije pronađena.',
-  articleMissing: 'Artikal nije pronađen u katalogu.',
+  articleMissing: 'Artikal nije pronađen u cenovniku.',
   unitMismatch: (name: string): string => `Jedinica mora odgovarati jedinici artikla „${name}“.`,
   loginRequired: 'Prijava je obavezna.',
 }

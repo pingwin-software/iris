@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { CompleteWorkOrderDialog } from "@/components/WorkOrders/CompleteWorkOrderDialog";
+import { IrisBadge } from "@/components/WorkOrders/IrisBadge";
 import { WorkOrderForm } from "@/components/WorkOrders/WorkOrderForm";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { useWorkOrderEditLock } from "@/hooks/useWorkOrderEditLock";
@@ -13,6 +14,7 @@ import { useWorkOrder } from "@/hooks/useWorkOrder";
 import {
   canToggleWorkOrderCompletion,
   getPrimaryWorkOrderTransition,
+  formatWorkOrderDateTime,
   getWorkOrderStatusLabel,
   requiresWorkOrderCloseConfirm,
 } from "@/shared/utils/work-orders";
@@ -141,27 +143,29 @@ function WorkOrderEditPage(): React.JSX.Element {
 
   return (
     <>
-      <div className="space-y-8">
-        <header className="animate-iris-enter border-b border-border px-4 pt-6 pb-6 sm:px-10 sm:pt-8 sm:pb-7">
-          <button
-            type="button"
-            onClick={() => navigate("/work-orders")}
-            className="iris-focusable iris-press group mb-6 inline-flex items-center gap-1.5 bg-transparent p-0 text-[11px] text-[color:var(--iris-ink-mute)] hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:-translate-x-0.5" />
-            {t("workOrders.create.back")}
-          </button>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-[10px] font-medium uppercase tracking-[2px] text-[color:var(--iris-ink-mute)]">
-                {t("workOrders.edit.eyebrow")}
-              </p>
-              <h1 className="mt-2.5 text-[24px] font-normal leading-[1.1] tracking-[-0.5px] text-foreground sm:text-[32px] sm:leading-[1.08]">
-                {order ? t("workOrders.edit.title", { order: order.orderNumber }) : t("workOrders.edit.titleNew")}
+      <div>
+        <header className="animate-iris-enter px-4 pt-4 pb-3 sm:px-10">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+              <button
+                type="button"
+                onClick={() => navigate("/work-orders")}
+                className="iris-focusable iris-press group inline-flex items-center gap-1.5 bg-transparent p-0 text-[11px] text-[color:var(--iris-ink-mute)] hover:text-foreground"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:-translate-x-0.5" />
+                {t("workOrders.create.back")}
+              </button>
+              <h1 className="text-[20px] font-normal tracking-[-0.4px] text-foreground">
+                {t("workOrders.edit.titleNew")}
               </h1>
-              <p className="mt-2 text-[13px] text-[color:var(--iris-ink-soft)]">
-                {order?.clientName ?? t("workOrders.edit.subtitleFallback")}
-              </p>
+              {order && (
+                <span className="inline-flex items-center gap-3 text-[12px] text-[color:var(--iris-ink-soft)]">
+                  <IrisBadge status={order.status} />
+                  <span className="tnum">
+                    {t("workOrders.form.created", { date: formatWorkOrderDateTime(order.createdAt) })}
+                  </span>
+                </span>
+              )}
             </div>
             {order && !readOnly && canToggleWorkOrderCompletion(order.status) && (
               <Button

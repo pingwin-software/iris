@@ -1,289 +1,296 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
-import { Coins, ListChecks, Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Coins, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { WorkOrdersFilters } from "@/components/WorkOrders/WorkOrdersFilters";
-import { WorkOrdersTable } from "@/components/WorkOrders/WorkOrdersTable";
-import { CompleteWorkOrderDialog } from "@/components/WorkOrders/CompleteWorkOrderDialog";
-import { DeleteWorkOrderDialog } from "@/components/WorkOrders/DeleteWorkOrderDialog";
-import { useWorkOrders } from "@/hooks/useWorkOrders";
-import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
-  canToggleWorkOrderCompletion,
-  getPrimaryWorkOrderTransition,
-  requiresWorkOrderCloseConfirm,
-  getWorkOrderStatusLabel,
-} from "@/shared/utils/work-orders";
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  buildCostUpdates,
+  collectUncostedRows,
+  lineNameKey,
+  loadCostReviewOrders,
+  parseCost,
+  saveCostUpdates,
+} from "@/lib/work-orders/bulk-cost";
+import { CostField } from "@/components/WorkOrders/CostField";
+import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
+import { useCostEntry } from "@/hooks/useCostEntry";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
+import { formatActionError } from "@/lib/errors";
+import { specialItemPath } from "@/lib/special-items";
 import type { WorkOrder } from "@/types/work-order";
-import { formatActionError, reportUnexpectedError } from "@/lib/errors";
+
+function formatMoney(value: number): string {
+  return value.toLocaleString("sr-RS", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 
 /**
- * Admin-only queue of work orders awaiting cost entry (line items with no
- * captured cost). It reuses the work-orders list machinery but pins the
- * needsCostReview filter on so the page always shows exactly that queue.
+ * Admin cost entry: every line still missing a cost, across all orders, in one
+ * table with the cursor in the first empty field. Costs can be typed per line,
+ * copied to every line of the same name, or filled as a percentage of the
+ * price, then saved order by order in one go.
  */
 function CostReviewPage(): React.JSX.Element {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const {
-    orders,
-    totalFiltered,
-    loading,
-    error,
-    filters,
-    updateFilters,
-    sortField,
-    sortDirection,
-    handleSort,
-    currentPage,
-    totalPages,
-    setCurrentPage,
-    pageSize,
-    setPageSize,
-    refreshOrders,
-  } = useWorkOrders({ needsCostReview: true });
-  // Deleting a work order is admin-only on the API; this whole page is admin-only.
-  const { currentUser } = useAuth();
-  const isAdmin = currentUser.role === "admin";
+  const [orders, setOrders] = useState<WorkOrder[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [sameName, setSameName] = useState(true);
+  const [percent, setPercent] = useState("");
+  const [search, setSearch] = useState("");
+  const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
+  const rows = useMemo(() => collectUncostedRows(orders ?? []), [orders]);
+  const entry = useCostEntry(rows, sameName);
+  const { reset, costs } = entry;
+  const guard = useUnsavedChangesGuard(entry.dirty);
 
-  const [deleteTarget, setDeleteTarget] = useState<WorkOrder | null>(null);
-  const [completeTarget, setCompleteTarget] = useState<WorkOrder | null>(null);
-
-  // Stable reference so the memoized WorkOrdersTable rows don't re-render on
-  // every parent render (an inline arrow here would defeat React.memo).
-  const handleDeleteClick = useCallback((order: WorkOrder) => {
-    setDeleteTarget(order);
-  }, []);
-
-  // Pin the cost-review filter so this route only ever lists that queue, even
-  // after a reset from the filters bar.
-  useEffect(() => {
-    if (!filters.needsCostReview) {
-      updateFilters({ needsCostReview: true });
-    }
-  }, [filters.needsCostReview, updateFilters]);
-
-  const resetFilters = useCallback(() => {
-    updateFilters({
-      search: "",
-      status: "all",
-      billingDocumentType: "all",
-      deliveryMethod: "all",
-      queue: "all",
-      customerId: "",
-      assignedTo: "",
-      dateFrom: "",
-      dateTo: "",
-      needsCostReview: true,
-    });
-  }, [updateFilters]);
-
-  const advanceStatus = useCallback(
-    async (order: WorkOrder) => {
-      const newStatus = getPrimaryWorkOrderTransition(order.status);
-      if (!newStatus) return;
-
-      try {
-        const updated = await window.api.updateWorkOrder(order.id, {
-          status: newStatus,
-        });
-        if (!updated) {
-          toast.error(t("workOrders.toast.notFound"));
-          return;
-        }
-        await refreshOrders();
-        toast.success(
-          t("workOrders.toast.statusChanged", {
-            order: order.orderNumber,
-            status: getWorkOrderStatusLabel(newStatus),
-          }),
-        );
-      } catch (error: unknown) {
-        reportUnexpectedError("CostReviewPage.advanceStatus", error);
-        toast.error(formatActionError(t("workOrders.toast.statusError"), error));
-      }
-    },
-    [refreshOrders, t],
-  );
-
-  // Closing the order is one-way, so ask first; the other advances stay
-  // one-click.
-  const handleToggleStatus = useCallback(
-    (order: WorkOrder) => {
-      if (!canToggleWorkOrderCompletion(order.status)) {
-        toast.info(
-          t("workOrders.toast.statusNotFromList", { order: order.orderNumber }),
-        );
-        return;
-      }
-
-      if (requiresWorkOrderCloseConfirm(order.status)) {
-        setCompleteTarget(order);
-        return;
-      }
-      void advanceStatus(order);
-    },
-    [advanceStatus, t],
-  );
-
-  const handleCompleteConfirm = useCallback(async () => {
-    if (!completeTarget) return;
-    await advanceStatus(completeTarget);
-    setCompleteTarget(null);
-  }, [advanceStatus, completeTarget]);
-
-  const handleDeleteConfirm = useCallback(async () => {
-    if (!deleteTarget) return;
+  const load = useCallback(async () => {
+    setLoadError(null);
     try {
-      const result = await window.api.deleteWorkOrder(deleteTarget.id);
-      if (!result.success) {
-        toast.error(result.message ?? t("workOrders.toast.deleteError"));
-        return;
-      }
-
-      setDeleteTarget(null);
-      await refreshOrders();
-      toast.success(
-        t("workOrders.toast.deleted", { order: deleteTarget.orderNumber }),
-      );
-    } catch (error: unknown) {
-      reportUnexpectedError("CostReviewPage.delete", error);
-      toast.error(formatActionError(t("workOrders.toast.deleteUnexpected"), error));
+      const next = await loadCostReviewOrders();
+      setOrders(next);
+      // Costs typed for orders that failed to save stay; saved ones go.
+      reset(collectUncostedRows(next));
+    } catch (error) {
+      setLoadError(formatActionError(t("workOrders.costReview.bulk.loadError"), error));
     }
-  }, [deleteTarget, refreshOrders, t]);
+  }, [reset, t]);
 
-  const handleDuplicate = useCallback(
-    (order: WorkOrder) => {
-      navigate("/work-orders/new", { state: { duplicateFrom: order } });
-    },
-    [navigate],
-  );
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  const handleEdit = useCallback(
-    (order: WorkOrder) => {
-      navigate(`/work-orders/${order.id}/edit`);
-    },
-    [navigate],
-  );
+  // The admin came here to type: put the cursor in the first field, once.
+  const focused = useRef(false);
+  const { focusFirst } = entry;
+  useEffect(() => {
+    if (focused.current || rows.length === 0) return;
+    focused.current = true;
+    focusFirst();
+  }, [focusFirst, rows.length]);
 
-  const handleOpen = useCallback(
-    (order: WorkOrder) => {
-      navigate(`/work-orders/${order.id}`);
-    },
-    [navigate],
-  );
+  const visibleRows = useMemo(() => {
+    const query = lineNameKey(search);
+    if (!query) return rows;
+    return rows.filter(
+      (row) =>
+        lineNameKey(row.description).includes(query) ||
+        lineNameKey(row.orderNumber).includes(query) ||
+        lineNameKey(row.clientName).includes(query),
+    );
+  }, [rows, search]);
+  const updates = useMemo(() => buildCostUpdates(orders ?? [], costs), [orders, costs]);
+
+  const fillByPercent = (): void => {
+    const value = parseCost(percent);
+    if (value === null || value === "invalid") {
+      toast.error(t("workOrders.costReview.bulk.percentInvalid"));
+      return;
+    }
+    entry.fillPercent(visibleRows, value);
+  };
+
+  const save = async (): Promise<void> => {
+    if (rows.some((row) => entry.isInvalid(row.key))) {
+      // The bad field may be hidden by the search.
+      if (!entry.focusInvalid()) setSearch("");
+      toast.error(t("workOrders.costReview.bulk.invalid"));
+      return;
+    }
+    if (updates.length === 0) return;
+    setSaving({ done: 0, total: updates.length });
+    const { saved, failed } = await saveCostUpdates(updates, (done) =>
+      setSaving({ done, total: updates.length }),
+    );
+    setSaving(null);
+    if (saved > 0) toast.success(t("workOrders.costReview.bulk.saved", { count: saved }));
+    if (failed.length > 0) {
+      toast.error(t("workOrders.costReview.bulk.failed", { orders: failed.join(", ") }));
+    }
+    await load();
+  };
 
   return (
-    <>
-      <div className="space-y-8">
-        <div className="animate-iris-enter border-b border-border px-5 pt-7 pb-5 sm:px-8 lg:px-10">
-          <div className="flex flex-col gap-1">
-            <div className="text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-              {t("workOrders.costReview.eyebrow")}
-            </div>
-            <h1 className="flex items-center gap-2.5 text-[30px] font-normal tracking-[-0.8px] text-foreground">
-              <Coins className="h-6 w-6 text-[color:var(--iris-accent)]" strokeWidth={1.5} />
-              {t("workOrders.costReview.title")}
-            </h1>
-            <div className="text-[12px] text-[color:var(--iris-ink-soft)]">
-              {t("workOrders.costReview.subtitle")}
-            </div>
-            <div className="mt-3">
-              <Link
-                to="/cost-review/bulk"
-                className="iris-focusable iris-press inline-flex items-center gap-1.5 border border-border bg-background px-3 py-1.5 text-[11px] text-foreground hover:border-foreground"
-              >
-                <ListChecks className="h-3.5 w-3.5" />
-                {t("workOrders.costReview.bulk.open")}
-              </Link>
-            </div>
-          </div>
+    <div ref={entry.containerRef}>
+      <div className="animate-iris-enter border-b border-border px-5 pt-5 pb-4 sm:px-8 lg:px-10">
+        <h1 className="flex items-center gap-2.5 text-[24px] font-normal tracking-[-0.5px] text-foreground">
+          <Coins className="h-6 w-6 text-[color:var(--iris-accent)]" strokeWidth={1.5} />
+          {t("workOrders.costReview.title")}
+        </h1>
+        <div className="text-[12px] text-[color:var(--iris-ink-soft)]">
+          {t("workOrders.costReview.subtitle")}
         </div>
-
-        <div className="animate-iris-enter px-5 sm:px-8" style={{ animationDelay: "60ms" }}>
-          <WorkOrdersFilters
-            filters={filters}
-            updateFilters={updateFilters}
-            resetFilters={resetFilters}
-          />
-        </div>
-
-        {loading && (
-          <div className="px-5 sm:px-8">
-            <div
-              className="flex items-center justify-center py-20 text-muted-foreground"
-              style={{ animation: "iris-fade-in 280ms var(--iris-ease-out) both 200ms" }}
-            >
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-              <span className="text-sm">{t("workOrders.list.loading")}</span>
-            </div>
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className="px-5 sm:px-8">
-            <div className="animate-iris-fade border-l-2 border-[color:var(--iris-status-cancelled)] bg-[color:var(--iris-status-cancelled)]/10 px-4 py-3 text-[12px] text-[color:var(--iris-status-cancelled)]">
-              {t("workOrders.list.loadError", { error })}
-            </div>
-          </div>
-        )}
-
-        {!loading && !error && totalFiltered === 0 && (
-          <div className="px-5 sm:px-8">
-            <div className="animate-iris-fade py-20 text-center">
-              <Coins className="mx-auto mb-3 h-8 w-8 text-[color:var(--iris-ink-faint)]" strokeWidth={1.25} />
-              <p className="text-sm text-muted-foreground">
-                {t("workOrders.costReview.empty")}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {!loading && !error && totalFiltered > 0 && (
-          <div
-            className="animate-iris-enter px-5 pb-8 sm:px-8"
-            style={{ animationDelay: "120ms" }}
-          >
-            <WorkOrdersTable
-              orders={orders}
-              totalFiltered={totalFiltered}
-              sortField={sortField}
-              sortDirection={sortDirection}
-              onSort={handleSort}
-              currentPage={currentPage}
-              totalPages={totalPages}
-              onPageChange={setCurrentPage}
-              pageSize={pageSize}
-              onPageSizeChange={setPageSize}
-              onDelete={handleDeleteClick}
-              onDuplicate={handleDuplicate}
-              onEdit={handleEdit}
-              onToggleStatus={handleToggleStatus}
-              onOpen={handleOpen}
-              canDelete={isAdmin}
-            />
-          </div>
-        )}
       </div>
 
-      <CompleteWorkOrderDialog
-        orderNumber={completeTarget?.orderNumber ?? ""}
-        open={completeTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setCompleteTarget(null);
-        }}
-        onConfirm={() => void handleCompleteConfirm()}
-      />
-      <DeleteWorkOrderDialog
-        orderNumber={deleteTarget?.orderNumber ?? ""}
-        open={deleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
-        }}
-        onConfirm={handleDeleteConfirm}
-      />
-    </>
+      <div className="px-5 pb-10 sm:px-8 lg:px-10">
+        {orders === null && !loadError && (
+          <div className="flex items-center justify-center py-20 text-muted-foreground">
+            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+            <span className="text-sm">{t("workOrders.list.loading")}</span>
+          </div>
+        )}
+        {loadError && (
+          <div role="alert" className="text-sm text-destructive">
+            {loadError}
+          </div>
+        )}
+        {orders !== null && rows.length === 0 && (
+          <div className="py-12 text-center text-sm text-muted-foreground">
+            {t("workOrders.costReview.empty")}
+          </div>
+        )}
+
+        {rows.length > 0 && (
+          <>
+            <div className="sticky top-0 z-20 -mx-5 mb-2 flex items-center justify-between gap-2 border-b border-border bg-background px-5 py-3 text-[12px] sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
+                <span className="text-[color:var(--iris-ink-mute)]">
+                  {t("workOrders.costReview.bulk.summary", {
+                    filled: costs.size,
+                    total: rows.length,
+                  })}
+                </span>
+                <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!entry.dirty || saving !== null}
+                  onClick={() => reset()}
+                >
+                  {t("workOrders.costReview.bulk.clear")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  data-cost-save
+                  disabled={!entry.dirty || saving !== null}
+                  onClick={() => void save()}
+                >
+                  {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {saving
+                    ? t("workOrders.costReview.bulk.saving", saving)
+                    : updates.length === 0
+                      ? t("workOrders.costReview.bulk.dialogSave")
+                      : t("workOrders.costReview.bulk.save", { count: updates.length })}
+                </Button>
+                </div>
+            </div>
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3 py-3 text-[12px]">
+              <label className="flex flex-col gap-1">
+                <span className="text-[10px] uppercase tracking-[0.6px] text-[color:var(--iris-ink-mute)]">
+                  {t("workOrders.costReview.bulk.search")}
+                </span>
+                <Input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  className="h-8 w-56"
+                />
+              </label>
+              <label className="flex items-center gap-2 pb-2">
+                <Checkbox
+                  checked={sameName}
+                  onCheckedChange={(checked) => setSameName(checked === true)}
+                />
+                {t("workOrders.costReview.bulk.sameName")}
+              </label>
+              <div className="flex items-end gap-2">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[10px] uppercase tracking-[0.6px] text-[color:var(--iris-ink-mute)]">
+                    {t("workOrders.costReview.bulk.percent")}
+                  </span>
+                  <Input
+                    inputMode="decimal"
+                    value={percent}
+                    onChange={(event) => setPercent(event.target.value)}
+                    className="h-8 w-20"
+                    placeholder="60"
+                  />
+                </label>
+                <Button type="button" variant="outline" size="sm" onClick={fillByPercent}>
+                  {t("workOrders.costReview.bulk.fillEmpty")}
+                </Button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="max-sm:hidden">{t("workOrders.costReview.bulk.colOrder")}</TableHead>
+                    <TableHead className="max-sm:hidden">{t("workOrders.costReview.bulk.colClient")}</TableHead>
+                    <TableHead>{t("workOrders.costReview.bulk.colItem")}</TableHead>
+                    <TableHead className="text-right max-sm:hidden">{t("workOrders.form.colQuantity")}</TableHead>
+                    <TableHead className="text-right max-sm:hidden">{t("workOrders.form.colPrice")}</TableHead>
+                    <TableHead className="text-right">{t("workOrders.form.colCost")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visibleRows.map((row) => {
+                    const itemPath = row.catalogItemId
+                      ? `/catalog/${row.catalogItemId}`
+                      : specialItemPath(row.kind, row.description);
+                    return (
+                      <TableRow key={row.key}>
+                        <TableCell className="max-sm:hidden">
+                          <Link
+                            to={`/work-orders/${row.orderId}`}
+                            className="underline-offset-2 hover:underline"
+                          >
+                            {row.orderNumber}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="text-[color:var(--iris-ink-soft)] max-sm:hidden">
+                          {row.clientName}
+                        </TableCell>
+                        <TableCell className="whitespace-normal">
+                          {itemPath ? (
+                            <Link
+                              to={itemPath}
+                              className="underline-offset-2 hover:underline"
+                            >
+                              {row.description}
+                            </Link>
+                          ) : (
+                            row.description
+                          )}
+                          <div className="text-[10px] uppercase tracking-[0.6px] text-[color:var(--iris-ink-mute)]">
+                            {t(`workOrders.lineKind.${row.kind}`)}
+                          </div>
+                          {/* On phones the other columns fold in here, so the
+                              cost field is never off the screen. */}
+                          <div className="tnum mt-0.5 text-[11px] text-[color:var(--iris-ink-soft)] sm:hidden">
+                            {row.orderNumber} · {row.clientName}
+                            <br />
+                            {row.quantity.toLocaleString("sr-RS")} {row.unit} × {formatMoney(row.unitPrice)}
+                          </div>
+                        </TableCell>
+                        <TableCell className="tnum text-right max-sm:hidden">
+                          {row.quantity.toLocaleString("sr-RS")} {row.unit}
+                        </TableCell>
+                        <TableCell className="tnum text-right max-sm:hidden">{formatMoney(row.unitPrice)}</TableCell>
+                        <TableCell className="text-right">
+                          <CostField row={row} entry={entry} disabled={saving !== null} />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          </>
+        )}
+      </div>
+      <UnsavedChangesDialog {...guard} />
+    </div>
   );
 }
 

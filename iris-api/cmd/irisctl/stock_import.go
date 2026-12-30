@@ -235,7 +235,7 @@ func importStock(ctx context.Context, sqliteStore *store.SQLStore, path string, 
 		fmt.Fprintf(&report, "Upisano kretanja: %d.\n", len(result.Movements))
 	}
 	if len(unknown) > 0 {
-		fmt.Fprintf(&report, "Upozorenje: %d šifara nije pronađeno u katalogu i nisu uvezene.\n", len(unknown))
+		fmt.Fprintf(&report, "Upozorenje: %d šifara nije pronađeno u cenovniku i nisu uvezene.\n", len(unknown))
 	}
 	return report.String(), nil
 }

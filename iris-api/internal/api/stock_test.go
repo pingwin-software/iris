@@ -97,14 +97,14 @@ func TestStockPostingValidationMessages(t *testing.T) {
 	cases := []struct {
 		name, path, body, message string
 	}{
-		{"unknown article", "/stock/receipts", receiptBody(receiptLine("nope", 1)), "Artikal nije pronađen u katalogu."},
-		{"service item", "/stock/receipts", receiptBody(receiptLine("svc", 1)), "Artikal nije pronađen u katalogu."},
+		{"unknown article", "/stock/receipts", receiptBody(receiptLine("nope", 1)), "Artikal nije pronađen u cenovniku."},
+		{"service item", "/stock/receipts", receiptBody(receiptLine("svc", 1)), "Artikal nije pronađen u cenovniku."},
 		{"zero quantity", "/stock/receipts", receiptBody(receiptLine("paper", 0)), "Količina mora biti veća od nule."},
 		{"negative quantity", "/stock/receipts", receiptBody(receiptLine("paper", -3)), "Količina mora biti veća od nule."},
 		{"duplicate", "/stock/receipts", receiptBody(receiptLine("paper", 1), receiptLine("paper", 2)), "Artikal se ponavlja."},
 		{"empty receipt", "/stock/receipts", `{"lines":[]}`, "Prijem mora imati između 1 i 200 stavki."},
 		{"negative count", "/stock/counts", `{"lines":[` + countLine("paper", -1) + `]}`, "Prebrojana količina ne može biti negativna."},
-		{"count service", "/stock/counts", `{"lines":[` + countLine("svc", 1) + `]}`, "Artikal nije pronađen u katalogu."},
+		{"count service", "/stock/counts", `{"lines":[` + countLine("svc", 1) + `]}`, "Artikal nije pronađen u cenovniku."},
 		{"count duplicate", "/stock/counts", `{"lines":[` + countLine("paper", 1) + `,` + countLine("paper", 2) + `]}`, "Artikal se ponavlja."},
 		{"empty count", "/stock/counts", `{}`, "Popis mora imati između 1 i 1000 stavki."},
 	}
@@ -195,7 +195,7 @@ func TestProcessPutPostsStockAutomatically(t *testing.T) {
 	if code != http.StatusUnprocessableEntity {
 		t.Fatalf("unknown link = %d %s", code, body)
 	}
-	assertErrorResponse(t, body, "Artikal nije pronađen u katalogu.")
+	assertErrorResponse(t, body, "Artikal nije pronađen u cenovniku.")
 	code, body = f.do(t, f.admin, http.MethodPost, "/process-templates", templateBody("Stok", false, strings.Replace(stockTemplateGraph, `"quantity":10,`, `"quantity":10,"unit":"kg",`, 1)))
 	if code != http.StatusUnprocessableEntity {
 		t.Fatalf("unit mismatch = %d %s", code, body)

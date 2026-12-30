@@ -490,6 +490,103 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /special-items:
+    get:
+      tags: [Catalog]
+      summary: List special (ad-hoc) items used on work orders
+      description: >-
+        Work-order lines without a catalog item, grouped by kind and name (bold
+        markers, letter case and spacing are ignored). Derived from the orders on
+        read; most recently used first. Cost figures are null for non-admins.
+      operationId: listSpecialItems
+      parameters:
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum: [service, goods]
+        - name: q
+          in: query
+          description: Name search, ignoring letter case and Serbian diacritics.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: A page of special items plus the total match count
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SpecialItem'
+                  total:
+                    type: integer
+        '400':
+          description: Invalid kind
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /special-items/uses:
+    get:
+      tags: [Catalog]
+      summary: Return one special item with every work-order line that uses it
+      operationId: getSpecialItemUses
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [service, goods]
+        - name: name
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The special item and its uses, newest order first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, uses]
+                properties:
+                  item:
+                    $ref: '#/components/schemas/SpecialItem'
+                  uses:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SpecialItemUse'
+        '400':
+          description: Invalid kind
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No work order uses such an item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /announcements:
     get:
       tags: [Settings]
@@ -6350,6 +6447,74 @@ components:
         updatedAt:
           type: string
           format: date-time
+    SpecialItem:
+      type: object
+      description: >-
+        Special (ad-hoc) work-order lines that share a kind and a name.
+        lastUnitCost, profit and uncostedLines are admin-only (null otherwise).
+      required: [name, kind, unit, lastUnitPrice, lastUsedOn, orderCount, revenue, lastUnitCost, profit, uncostedLines]
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [service, goods]
+        unit:
+          type: string
+        lastUnitPrice:
+          type: number
+          format: double
+        lastUsedOn:
+          type: string
+          format: date
+        orderCount:
+          type: integer
+          description: Orders with the item, cancelled ones included.
+        revenue:
+          type: number
+          format: double
+          description: Quantity times price, without cancelled orders.
+        lastUnitCost:
+          type: [number, 'null']
+          format: double
+        profit:
+          type: [number, 'null']
+          format: double
+          description: Over lines with a known cost, without cancelled orders.
+        uncostedLines:
+          type: [integer, 'null']
+    SpecialItemUse:
+      type: object
+      required: [workOrderId, orderNumber, clientName, status, issueDate, billingDocumentType, lineId, quantity, unit, unitPrice, unitCost]
+      properties:
+        workOrderId:
+          type: string
+        orderNumber:
+          type: string
+        clientName:
+          type: string
+        status:
+          type: string
+          enum: [new, assigned, inProgress, completed, cancelled, invoiced]
+        issueDate:
+          type: string
+          format: date
+        billingDocumentType:
+          type: [string, 'null']
+        lineId:
+          type: string
+        quantity:
+          type: number
+          format: double
+        unit:
+          type: string
+        unitPrice:
+          type: number
+          format: double
+        unitCost:
+          type: [number, 'null']
+          format: double
+          description: Admin-only; null also means the cost is not entered yet.
     CatalogItemCost:
       type: object
       required: [id, catalogItemId, effectiveFrom, createdAt]

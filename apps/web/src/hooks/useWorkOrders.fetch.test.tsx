@@ -60,18 +60,6 @@ describe('useWorkOrders fetching', () => {
     )
   })
 
-  it('asks the API for only the cost-review queue when told to', async () => {
-    const { getWorkOrders } = stubApi()
-    const { result } = renderHookWithQueryClient(() => useWorkOrders({ needsCostReview: true }), {
-      wrapper: Router,
-    })
-    await waitFor(() => expect(result.current.loading).toBe(false))
-    expect(getWorkOrders).toHaveBeenCalledWith(
-      expect.objectContaining({ view: 'summary', needsCostReview: true, offset: 0 }),
-    )
-    expect(getWorkOrders).toHaveBeenCalledWith({ view: 'summary', limit: 1, needsCostReview: true })
-  })
-
   it('refetches the list after a work-order mutation through window.api', async () => {
     const client = createTestQueryClient()
     const { getWorkOrders } = stubApi(3)

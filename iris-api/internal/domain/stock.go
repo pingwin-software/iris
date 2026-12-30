@@ -124,7 +124,7 @@ type StockArticle struct {
 
 const (
 	// StockArticleNotFoundMessage is the 422 for a link to a missing/service item.
-	StockArticleNotFoundMessage = "Artikal nije pronađen u katalogu."
+	StockArticleNotFoundMessage = "Artikal nije pronađen u cenovniku."
 	// StockQuantityPositiveMessage is the 422 for a receipt quantity <= 0.
 	StockQuantityPositiveMessage = "Količina mora biti veća od nule."
 	// StockCountNegativeMessage is the 422 for a negative counted quantity.
