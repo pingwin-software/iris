@@ -2,6 +2,12 @@
 
 All notable changes to Iris. Generated from `.changeset/` files on merge to main; do not edit released entries by hand.
 
+## 2.34.0 — 2026-12-30
+
+### Minor
+
+- Installs on a shop's own server can be updated from Settings: an administrator installs the approved version with one button, and the old version and data come back if it does not start.
+
 ## 2.33.1 — 2026-12-29
 
 ### Patch
