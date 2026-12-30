@@ -252,7 +252,7 @@ func reservedInputsForGraph(raw string, factor float64) (map[string]float64, err
 }
 
 // StockLevels lists the tenant's articles with on-hand, reserved and available
-// quantities.
+// quantities. A special article shows up once it has a stock movement.
 func (s *SQLiteStore) StockLevels(ctx context.Context, query StockLevelQuery) (domain.StockLevelList, error) {
 	tenantID, err := tenantFromContext(ctx)
 	if err != nil {
@@ -265,7 +265,8 @@ func (s *SQLiteStore) StockLevels(ctx context.Context, query StockLevelQuery) (d
 		 FROM catalog_items c
 		 LEFT JOIN stock_movements m ON m.catalog_item_id = c.id AND m.tenant_id = c.tenant_id
 		 WHERE c.tenant_id = ? AND c.kind = 'article'
-		 GROUP BY c.id`,
+		 GROUP BY c.id
+		 HAVING c.is_special = 0 OR COUNT(m.id) > 0`,
 		tenantID,
 	)
 	if err != nil {

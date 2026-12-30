@@ -1,5 +1,5 @@
 import { stripRichText } from '@/lib/rich-text'
-import { groupSpecialItems, specialItemKey } from '@/lib/special-items'
+import { catalogItemUsage, linkSpecialLines, type SpecialItemCatalog } from '@/lib/special-items'
 import { isPasswordTooLong } from '@/lib/password'
 import { APP_VERSION } from '@/lib/app-version'
 import rawCustomers from '@/fixtures/customers.json'
@@ -155,7 +155,7 @@ const locations = rawLocations as Location[]
 // the selected kinds and missing the selected price. An unrecognized mode falls
 // back to the narrowest sweep (both prices missing), as the server does.
 function matchesCleanupFilter(item: CatalogItem, filter: CatalogCleanupFilter): boolean {
-  if (!filter.kinds.includes(item.kind)) return false
+  if (item.isSpecial || !filter.kinds.includes(item.kind)) return false
   if (filter.missing === 'purchase') return item.purchasePrice === null
   if (filter.missing === 'sale') return item.salePrice === null
   return item.purchasePrice === null && item.salePrice === null
@@ -785,6 +785,7 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
         kind: item.kind,
         unit: item.unit,
         isActive: item.isActive,
+        isSpecial: item.isSpecial ?? false,
         minStock: item.kind === 'article' ? (item.minStock ?? null) : null,
       })),
     workOrder: (id) => {
@@ -824,6 +825,34 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       })),
     processes: () => processStore.listAllOrderProcesses(),
     stockLevels: async () => (await stockStore.api.getStockLevels()).items,
+  })
+
+  // Hand-typed order lines live in the catalog as special items.
+  const specialItemCatalog = (orderId: string): SpecialItemCatalog => ({
+    items: () => catalogItems,
+    create: (input) => {
+      const id = `cat-${nextCatalogSequence++}`
+      const created: CatalogItem = { ...input, id, code: id }
+      catalogItems.push(created)
+      return created
+    },
+    update: (id, changes) => {
+      catalogItems = catalogItems.map((item) => (item.id === id ? { ...item, ...changes } : item))
+    },
+    usedElsewhere: (id) =>
+      stockStore.hasMovements(id) ||
+      workOrders.some(
+        (order) =>
+          order.id !== orderId &&
+          order.invoiceDraft.lineItems.some((line) => line.catalogItemId === id),
+      ),
+  })
+  const linkOrder = (order: WorkOrder, prior?: WorkOrder): WorkOrder => ({
+    ...order,
+    invoiceDraft: {
+      ...order.invoiceDraft,
+      lineItems: linkSpecialLines(specialItemCatalog(order.id), order, prior?.invoiceDraft.lineItems),
+    },
   })
 
   // Opening balances of the demo articles ("Početno stanje").
@@ -1070,6 +1099,7 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       }
       if (query.kind) items = items.filter((item) => item.kind === query.kind)
       if (query.active) items = items.filter((item) => item.isActive)
+      if (query.special !== undefined) items = items.filter((item) => Boolean(item.isSpecial) === query.special)
       if (query.q) {
         const term = query.q.toLowerCase()
         items = items.filter(
@@ -1082,22 +1112,8 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       return { items: paginate(items, query.limit, query.offset), total }
     },
 
-    async getSpecialItems(query = {}) {
-      const term = query.q?.trim().toLowerCase() ?? ''
-      const items = groupSpecialItems(listAllOrders())
-        .map((group) => group.item)
-        .filter((item) => !query.kind || item.kind === query.kind)
-        .filter((item) => item.name.toLowerCase().includes(term))
-      return { items: paginate(items, query.limit, query.offset), total: items.length }
-    },
-
-    async getSpecialItemUses(kind, name) {
-      const key = specialItemKey(name)
-      return (
-        groupSpecialItems(listAllOrders()).find(
-          (group) => group.item.kind === kind && specialItemKey(group.item.name) === key,
-        ) ?? null
-      )
+    async getCatalogItemUsage(id) {
+      return catalogItemUsage(listAllOrders(), id)
     },
 
     async getCatalogItemById(id) {
@@ -1155,6 +1171,7 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       const updated: CatalogItem = {
         ...catalogItems[index],
         ...input,
+        isSpecial: input.isSpecial ?? catalogItems[index].isSpecial,
         id,
         code,
         name,
@@ -1556,7 +1573,7 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       nextSequence += 1
 
       const now = new Date().toISOString()
-      const order: WorkOrder = {
+      const typed: WorkOrder = {
         ...input,
         id: String(sequence),
         orderNumber: resolveOrderNumber(input.orderNumber, new Date().getUTCFullYear(), Date.now()),
@@ -1578,8 +1595,9 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
           publicToken: input.communication.publicToken || `wo-${String(sequence).padStart(4, '0')}`,
         },
       }
-      validateCreateInput(order)
+      validateCreateInput(typed)
 
+      const order = linkOrder(typed)
       workOrders = [...workOrders, order]
       processStore.attachDefaultProcess(order.id)
       return cloneValue(order)
@@ -1592,7 +1610,7 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       const current = workOrders[index]
       const nextStatus = changes.status ?? current.status
       const isCompleted = nextStatus === 'completed' || nextStatus === 'invoiced'
-      const updated: WorkOrder = {
+      const changed: WorkOrder = {
         ...current,
         ...changes,
         jobDetails:
@@ -1607,6 +1625,7 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
           : null,
         updatedAt: new Date().toISOString(),
       }
+      const updated = linkOrder(changed, current)
 
       workOrders = [
         ...workOrders.slice(0, index),

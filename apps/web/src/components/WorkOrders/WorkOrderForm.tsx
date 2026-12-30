@@ -80,7 +80,6 @@ import {
 } from "@/lib/work-orders/catalog-price-sync";
 import { FormSection, type FormSectionId } from "@/components/WorkOrders/FormSection";
 import { WorkOrderFormBar } from "@/components/WorkOrders/WorkOrderFormBar";
-import { specialItemKey, specialItemPath } from "@/lib/special-items";
 import { OpenOrdersPriceDialog } from "@/components/WorkOrders/OpenOrdersPriceDialog";
 import { useOrganization } from "@/hooks/useOrganization";
 import { WorkOrderPdfPreview } from "@/components/WorkOrders/WorkOrderPdfPreview";
@@ -1034,12 +1033,17 @@ export function WorkOrderForm({
   // re-price each article line at its own rate (services are never re-priced). Filled when a line is picked; lines
   // loaded from a saved order are looked up on first use.
   const vatRateByCatalogItemId = useRef(new Map<string, number>());
+  // Special items on this order. Their lines stay as editable as when they were
+  // typed. Filled together with the rate above, so `catalogVatRates` below
+  // re-renders once an item is known.
+  const specialItemIds = useRef(new Set<string>());
   const resolveVatRate = async (catalogItemId: string): Promise<number> => {
     const known = vatRateByCatalogItemId.current.get(catalogItemId);
     if (known !== undefined) return known;
     let rate = vatRateForTaxGroup(null);
     try {
       const item = await window.api.getCatalogItemById(catalogItemId);
+      if (item?.isSpecial) specialItemIds.current.add(catalogItemId);
       rate = vatRateForTaxGroup(item?.taxGroup);
     } catch {
       // Unreachable item: fall back to the general rate.
@@ -1077,6 +1081,9 @@ export function WorkOrderForm({
       active = false;
     };
   }, [catalogVatKey, catalogVatRates]);
+  /** True for a typed line, also once saving has put it among the special items. */
+  const isSpecialLine = (line: { catalogItemId?: string | null } | undefined): boolean =>
+    !line?.catalogItemId || specialItemIds.current.has(line.catalogItemId);
   const pricesIncludeVat = billingDocumentIncludesVat(billingDocumentTypeValue);
   const rateForLine = (line: { catalogItemId?: string | null; kind?: string } | undefined): number =>
     lineVatRate(
@@ -1105,7 +1112,7 @@ export function WorkOrderForm({
     const lines = getValues("invoiceDraft.lineItems") ?? [];
     const rates = await Promise.all(
       lines.map((line) =>
-        line?.catalogItemId && line.kind === "goods"
+        line?.catalogItemId && line.kind === "goods" && !isSpecialLine(line)
           ? resolveVatRate(line.catalogItemId)
           : null,
       ),
@@ -1135,6 +1142,7 @@ export function WorkOrderForm({
       catalogItem.id,
       vatRateForTaxGroup(catalogItem.taxGroup),
     );
+    if (catalogItem.isSpecial) specialItemIds.current.add(catalogItem.id);
     const line = createInvoiceLineItemFromCatalog(
       catalogItem,
       getValues("billingDocumentType"),
@@ -1175,14 +1183,6 @@ export function WorkOrderForm({
       ]),
     ),
   );
-
-  // A special line has a page only once an order with it is saved.
-  const savedSpecialPath = (line: (typeof invoiceLineItems)[number] | undefined): string | null => {
-    const saved = initialData?.invoiceDraft.lineItems.find((item) => item.id === line?.id);
-    if (!line || !saved || saved.catalogItemId || saved.kind !== line.kind) return null;
-    if (specialItemKey(saved.description) !== specialItemKey(line.description)) return null;
-    return specialItemPath(line.kind, line.description);
-  };
 
   // Shown after an admin's save changed catalog prices that other open orders use.
   const [openOrdersPrompt, setOpenOrdersPrompt] = useState<{
@@ -1990,9 +1990,7 @@ export function WorkOrderForm({
                     // Catalog-linked lines carry a definite type, so the kind
                     // is locked to a static pill; the pen unlocks it. Ad-hoc
                     // lines the user types from scratch stay freely editable.
-                    const isCatalogLine = Boolean(
-                      invoiceLineItems[index]?.catalogItemId,
-                    );
+                    const isCatalogLine = !isSpecialLine(invoiceLineItems[index]);
                     // useFieldArray overwrites `id` on the objects it hands
                     // back with its own render key, so the unlock set is keyed
                     // on the line's persisted id from the form values instead —
@@ -2093,7 +2091,7 @@ export function WorkOrderForm({
                               </a>
                             ) : (
                               <SpecialBadge
-                                path={savedSpecialPath(invoiceLineItems[index])}
+                                itemId={invoiceLineItems[index]?.catalogItemId ?? null}
                                 name={stripRichText(invoiceLineItems[index]?.description)}
                               />
                             )}
@@ -2307,8 +2305,10 @@ export function WorkOrderForm({
                                     {...register(
                                       `invoiceDraft.lineItems.${index}.unitCost` as const,
                                       {
-                                        setValueAs: (v: string) =>
-                                          v === "" ? null : Number(v),
+                                        // An untouched field arrives as null, which Number()
+                                        // would turn into a real cost of 0.
+                                        setValueAs: (v: string | number | null) =>
+                                          v === "" || v === null ? null : Number(v),
                                       },
                                     )}
                                   />
@@ -3005,10 +3005,10 @@ export function WorkOrderForm({
 }
 
 /**
- * Marks a line typed by hand. Once the line is on the saved order it opens the
- * item among the special items, in a new tab so the edit is not lost.
+ * Marks a line typed by hand. Once saved it opens its special item in the
+ * catalog, in a new tab so the edit is not lost.
  */
-function SpecialBadge({ path, name }: { path: string | null; name: string }): React.JSX.Element {
+function SpecialBadge({ itemId, name }: { itemId: string | null; name: string }): React.JSX.Element {
   const { t } = useTranslation();
   const className =
     "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-2 text-[10px] font-medium uppercase tracking-[0.4px] text-[color:var(--iris-ink-soft)]";
@@ -3018,17 +3018,17 @@ function SpecialBadge({ path, name }: { path: string | null; name: string }): Re
       {t("workOrders.form.specialBadge")}
     </>
   );
-  if (!path) {
+  if (!itemId) {
     return (
       <span title={t("workOrders.form.specialBadgeHint")} className={className}>
         {content}
       </span>
     );
   }
-  const label = t("workOrders.form.openSpecialItem", { name });
+  const label = t("workOrders.form.openCatalogItem", { name });
   return (
     <a
-      href={path}
+      href={`/catalog/${itemId}`}
       target="_blank"
       rel="noopener"
       title={label}

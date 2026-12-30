@@ -230,6 +230,12 @@ paths:
           schema:
             type: string
             enum: ['true']
+        - name: special
+          in: query
+          description: "'true' returns only special items, 'false' only regular ones."
+          schema:
+            type: string
+            enum: ['true', 'false']
         - name: ids
           in: query
           description: >-
@@ -490,99 +496,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /special-items:
+  /catalog-items/{id}/usage:
     get:
       tags: [Catalog]
-      summary: List special (ad-hoc) items used on work orders
+      summary: Return the work-order lines that use a catalog item
       description: >-
-        Work-order lines without a catalog item, grouped by kind and name (bold
-        markers, letter case and spacing are ignored). Derived from the orders on
-        read; most recently used first. Cost figures are null for non-admins.
-      operationId: listSpecialItems
+        Read from the orders on request, newest order first. Cost figures are
+        null for non-admins.
+      operationId: getCatalogItemUsage
       parameters:
-        - name: kind
-          in: query
-          schema:
-            type: string
-            enum: [service, goods]
-        - name: q
-          in: query
-          description: Name search, ignoring letter case and Serbian diacritics.
-          schema:
-            type: string
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 200
-            default: 50
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            minimum: 0
-      responses:
-        '200':
-          description: A page of special items plus the total match count
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items, total]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/SpecialItem'
-                  total:
-                    type: integer
-        '400':
-          description: Invalid kind
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /special-items/uses:
-    get:
-      tags: [Catalog]
-      summary: Return one special item with every work-order line that uses it
-      operationId: getSpecialItemUses
-      parameters:
-        - name: kind
-          in: query
-          required: true
-          schema:
-            type: string
-            enum: [service, goods]
-        - name: name
-          in: query
+        - name: id
+          in: path
           required: true
           schema:
             type: string
       responses:
         '200':
-          description: The special item and its uses, newest order first
+          description: The item's order lines and their totals
           content:
             application/json:
               schema:
-                type: object
-                required: [item, uses]
-                properties:
-                  item:
-                    $ref: '#/components/schemas/SpecialItem'
-                  uses:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/SpecialItemUse'
-        '400':
-          description: Invalid kind
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/CatalogItemUsage'
         '404':
-          description: No work order uses such an item
+          description: Catalog item not found
           content:
             application/json:
               schema:
@@ -6387,11 +6323,13 @@ components:
         catalogItemId:
           type: [string, 'null']
           description: >-
-            Links the line back to the CatalogItem the user selected. Null for
-            ad-hoc ("special") services typed inline that are not in the catalog.
+            Links the line to its CatalogItem. A line sent without it is linked on
+            save to the item of the same name and kind, or to a new special item
+            (`isSpecial`). Null only for a line without a name, and for the line
+            made from the price of an order that has no items.
     CatalogItem:
       type: object
-      required: [id, code, name, kind, unit, salePrice, barcode, taxGroup, description, isActive]
+      required: [id, code, name, kind, unit, salePrice, barcode, taxGroup, description, isActive, isSpecial]
       properties:
         id:
           type: string
@@ -6430,6 +6368,12 @@ components:
           type: [string, 'null']
         isActive:
           type: boolean
+        isSpecial:
+          type: boolean
+          description: >-
+            Came from a line typed onto an order by hand (posebna usluga / poseban
+            artikal). Its cost is entered per order; the item's own cost only fills
+            in a line that never had one.
         stockOnHand:
           type: [number, 'null']
           format: double
@@ -6447,29 +6391,22 @@ components:
         updatedAt:
           type: string
           format: date-time
-    SpecialItem:
+    CatalogItemUsage:
       type: object
       description: >-
-        Special (ad-hoc) work-order lines that share a kind and a name.
-        lastUnitCost, profit and uncostedLines are admin-only (null otherwise).
-      required: [name, kind, unit, lastUnitPrice, lastUsedOn, orderCount, revenue, lastUnitCost, profit, uncostedLines]
+        The work-order lines linked to one catalog item. lastUnitCost, profit and
+        uncostedLines are admin-only (null otherwise).
+      required: [orderCount, lastUnitPrice, lastUsedOn, revenue, lastUnitCost, profit, uncostedLines, uses]
       properties:
-        name:
-          type: string
-        kind:
-          type: string
-          enum: [service, goods]
-        unit:
-          type: string
-        lastUnitPrice:
-          type: number
-          format: double
-        lastUsedOn:
-          type: string
-          format: date
         orderCount:
           type: integer
           description: Orders with the item, cancelled ones included.
+        lastUnitPrice:
+          type: [number, 'null']
+          format: double
+        lastUsedOn:
+          type: [string, 'null']
+          format: date
         revenue:
           type: number
           format: double
@@ -6483,7 +6420,11 @@ components:
           description: Over lines with a known cost, without cancelled orders.
         uncostedLines:
           type: [integer, 'null']
-    SpecialItemUse:
+        uses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogItemUse'
+    CatalogItemUse:
       type: object
       required: [workOrderId, orderNumber, clientName, status, issueDate, billingDocumentType, lineId, quantity, unit, unitPrice, unitCost]
       properties:
@@ -6851,6 +6792,9 @@ components:
           type: [string, 'null']
         isActive:
           type: boolean
+        isSpecial:
+          type: boolean
+          description: Admin only. Omitted keeps the stored flag (false for a new item).
         minStock:
           type: [number, 'null']
           format: double

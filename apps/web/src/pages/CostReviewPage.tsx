@@ -27,7 +27,6 @@ import { UnsavedChangesDialog } from "@/components/UnsavedChangesDialog";
 import { useCostEntry } from "@/hooks/useCostEntry";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { formatActionError } from "@/lib/errors";
-import { specialItemPath } from "@/lib/special-items";
 import type { WorkOrder } from "@/types/work-order";
 
 function formatMoney(value: number): string {
@@ -237,7 +236,7 @@ function CostReviewPage(): React.JSX.Element {
                   {visibleRows.map((row) => {
                     const itemPath = row.catalogItemId
                       ? `/catalog/${row.catalogItemId}`
-                      : specialItemPath(row.kind, row.description);
+                      : null;
                     return (
                       <TableRow key={row.key}>
                         <TableCell className="max-sm:hidden">

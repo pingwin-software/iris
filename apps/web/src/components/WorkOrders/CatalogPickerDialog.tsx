@@ -133,6 +133,11 @@ export function CatalogPickerDialog({
                         <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
                           {item.name}
                         </span>
+                        {item.isSpecial && (
+                          <span className="shrink-0 rounded-full border border-dashed border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.4px] text-[color:var(--iris-ink-soft)]">
+                            {t("workOrders.form.specialBadge")}
+                          </span>
+                        )}
                         {alreadyOnOrder && (
                           <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.4px] text-[color:var(--iris-ink-mute)]">
                             {t("workOrders.form.catalogAlreadyAdded")}

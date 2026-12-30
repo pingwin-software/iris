@@ -94,7 +94,7 @@ web form prices catalog articles (roba) gross, at the item's PDV type; catalog
 services keep their catalog price. Faktura and profaktura keep net prices.
 
 ### Special Item (`Posebna stavka`)
-An order line typed by hand, without a `catalogItemId`. Lines of the same kind and name are shown as one special item on the `Cenovnik` page (`Posebne stavke` tab). It stays special, also once it has a price and a cost, until an administrator moves it into the catalog (see [D-034](DECISIONS.md#d-034-special-items-stay-special-until-an-administrator-moves-them)). The catalog itself is called `Cenovnik` in the UI.
+A catalog item that came from an order line typed by hand: a special service (`posebna usluga`) or special article (`poseban artikal`), `isSpecial` in the API. Saving the order creates it or links the line to the one of the same name and kind. Its cost is entered on each order. See [D-034](DECISIONS.md#d-034-hand-typed-order-lines-join-the-catalog-as-special-items). The catalog itself is called `Cenovnik` in the UI.
 
 ### PDV Type (catalog `taxGroup`)
 The catalog item's `taxGroup` (`Poreska grupa`) holds the fiscal-receipt tax label:

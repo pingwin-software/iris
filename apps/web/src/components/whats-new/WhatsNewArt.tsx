@@ -358,7 +358,7 @@ const quickCosts = (
   </>
 );
 
-/** Special items: the old name goes, the new one comes, with a tab of its own below. */
+/** Special items: the old name goes, the new one comes, with special services on a tab below. */
 const specialItems = (
   <>
     <text className={`hs-text ${fx("fade-out", 15)}`} x="20" y="22">Katalog</text>
@@ -366,7 +366,7 @@ const specialItems = (
     <line className="hs-line" x1="20" y1="44" x2="220" y2="44" />
     <text className="hs-text" x="20" y="39">Usluge</text>
     <text className="hs-text" x="62" y="39">Artikli</text>
-    <text className={`hs-text-strong hs-acc-text ${fx("pop", 38)}`} x="104" y="39">Posebne stavke</text>
+    <text className={`hs-text-strong hs-acc-text ${fx("pop", 38)}`} x="104" y="39">Posebne usluge</text>
     {[52, 66, 80].map((y, row) => (
       <g key={y} className={fx("slide", 50 + row * 8)}>
         <rect className="hs-mute" x="20" y={y} width={96 - row * 18} height="5" />

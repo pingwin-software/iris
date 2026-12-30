@@ -47,6 +47,7 @@ export interface StockCatalogArticle {
   kind: 'service' | 'article'
   unit: string
   isActive: boolean
+  isSpecial: boolean
   minStock: number | null
 }
 
@@ -219,6 +220,7 @@ export function createStockFixtureStore(context: StockFixtureContext): StockFixt
         const reserved = reservedMap()
         const term = query.search?.trim().toLowerCase()
         let levels = articles()
+          .filter((item) => !item.isSpecial || hasMovements(item.id))
           .map((item) => levelOf(item, reserved))
           .filter((level) => level.isActive || level.onHand !== 0)
         if (term) {

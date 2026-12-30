@@ -864,16 +864,6 @@ func (s *SQLiteStore) CreateWorkOrder(
 		return nil, err
 	}
 
-	// Look up catalog cost prices before opening the write transaction: the
-	// pool holds several connections (see maxOpenConnsFromEnv), so this only
-	// reads already-committed data on a connection of its own and keeps the
-	// exclusive write lock the transaction below takes as short as possible.
-	draft := normalizeInvoiceDraft(input.InvoiceDraft, input.JobDescription, input.Price)
-	costs, err := s.catalogCostsAsOf(ctx, catalogItemIDs(draft.LineItems), input.IssueDate)
-	if err != nil {
-		return nil, err
-	}
-
 	// The sequence read and the insert must share one transaction: otherwise
 	// two concurrent creates can compute the same sequence and the second
 	// upsert silently overwrites the first work order.
@@ -933,12 +923,24 @@ func (s *SQLiteStore) CreateWorkOrder(
 		Attachments:   input.Attachments,
 		MaterialUsage: input.MaterialUsage,
 		TimeEntries:   input.TimeEntries,
-		InvoiceDraft:  draft,
+		InvoiceDraft:  normalizeInvoiceDraft(input.InvoiceDraft, input.JobDescription, input.Price),
 		Communication: normalizeCommunication(input.Communication, sequence, nil),
 	}
 
+	catalog, err := loadSpecialItemCatalog(ctx, tx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	special, err := linkSpecialLines(catalog, workOrder.InvoiceDraft.LineItems, nil, workOrder.BillingDocumentType, workOrder.ID, workOrder.JobDescription)
+	if err != nil {
+		return nil, err
+	}
+	costs, err := catalogCostsAsOf(ctx, tx, tenantID, catalogItemIDs(workOrder.InvoiceDraft.LineItems), input.IssueDate)
+	if err != nil {
+		return nil, err
+	}
 	workOrder.InvoiceDraft.LineItems, workOrder.Profit, workOrder.NeedsCostReview = applyLineItemCosts(
-		workOrder.InvoiceDraft.LineItems, costs, nil, costModeCreate,
+		workOrder.InvoiceDraft.LineItems, costs, special, nil, costModeCreate,
 	)
 	if workOrder.NeedsCostReview {
 		workOrder.Events = applyCostReviewEvents(workOrder.Events, false, true, input.IssuedBy, now)
@@ -1005,13 +1007,24 @@ func (s *SQLiteStore) UpdateWorkOrder(
 			costDate = time.Now().UTC().Format("2006-01-02")
 		}
 	}
+	catalog, err := loadSpecialItemCatalog(ctx, tx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	special, err := linkSpecialLines(
+		catalog, updated.InvoiceDraft.LineItems, current.InvoiceDraft.LineItems, updated.BillingDocumentType, updated.ID,
+		updated.JobDescription, current.JobDescription,
+	)
+	if err != nil {
+		return nil, err
+	}
 	costs, err := catalogCostsAsOf(ctx, tx, tenantID, catalogItemIDs(updated.InvoiceDraft.LineItems), costDate)
 	if err != nil {
 		return nil, err
 	}
 	wasNeeded := current.NeedsCostReview
 	updated.InvoiceDraft.LineItems, updated.Profit, updated.NeedsCostReview = applyLineItemCosts(
-		updated.InvoiceDraft.LineItems, costs, current.InvoiceDraft.LineItems, mode,
+		updated.InvoiceDraft.LineItems, costs, special, current.InvoiceDraft.LineItems, mode,
 	)
 	actor := updated.IssuedBy
 	if updated.ExecutedBy != nil && *updated.ExecutedBy != "" {

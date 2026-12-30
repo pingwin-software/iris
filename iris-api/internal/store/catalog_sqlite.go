@@ -16,7 +16,7 @@ import (
 
 // catalogSelectColumns is the column list scanCatalogItem expects. The stock
 // balance is computed from the movement ledger for articles and NULL for services.
-const catalogSelectColumns = `id, code, name, kind, unit, purchase_price, sale_price, barcode, tax_group, description, is_active,
+const catalogSelectColumns = `id, code, name, kind, unit, purchase_price, sale_price, barcode, tax_group, description, is_active, is_special,
 	min_stock,
 	CASE WHEN kind = 'article' THEN COALESCE((SELECT SUM(sm.quantity) FROM stock_movements sm WHERE sm.catalog_item_id = catalog_items.id AND sm.tenant_id = catalog_items.tenant_id), 0) END,
 	created_at, updated_at`
@@ -46,6 +46,10 @@ func (s *SQLiteStore) CatalogItems(
 	}
 	if query.ActiveOnly {
 		conditions = append(conditions, "is_active = 1")
+	}
+	if query.Special != nil {
+		conditions = append(conditions, "is_special = ?")
+		args = append(args, boolInt(*query.Special))
 	}
 	if len(query.IDs) > 0 {
 		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(query.IDs)), ",")
@@ -170,49 +174,7 @@ func (s *SQLiteStore) UpsertCatalogItem(
 		return nil, err
 	}
 
-	_, err = tx.ExecContext(
-		ctx,
-		`INSERT INTO catalog_items(id, tenant_id, code, name, kind, unit, purchase_price, sale_price, barcode, tax_group, description, is_active, min_stock, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		 ON CONFLICT(id) DO UPDATE SET
-		   code = excluded.code,
-		   name = excluded.name,
-		   kind = excluded.kind,
-		   unit = excluded.unit,
-		   purchase_price = excluded.purchase_price,
-		   sale_price = excluded.sale_price,
-		   barcode = excluded.barcode,
-		   tax_group = excluded.tax_group,
-		   description = excluded.description,
-		   is_active = excluded.is_active,
-		   updated_at = excluded.updated_at`,
-		normalized.ID,
-		tenantID,
-		normalized.Code,
-		normalized.Name,
-		string(normalized.Kind),
-		normalized.Unit,
-		ptrFloatValue(normalized.PurchasePrice),
-		ptrFloatValue(normalized.SalePrice),
-		ptrStringValue(normalized.Barcode),
-		ptrStringValue(normalized.TaxGroup),
-		ptrStringValue(normalized.Description),
-		boolInt(normalized.IsActive),
-		ptrFloatValue(normalized.MinStock),
-		now,
-		now,
-	)
-	if err != nil {
-		if isUniqueConstraintError(err) {
-			return nil, newValidationError("Artikal sa istom šifrom već postoji.")
-		}
-		return nil, fmt.Errorf("upsert catalog item: %w", err)
-	}
-
-	// Append an effective-dated price record when the price changed (or seed the
-	// first record for a new item), so work orders can snapshot historical cost.
-	// A future effectiveFrom schedules the change without altering today's price.
-	if err := recordCatalogCost(ctx, tx, normalized.ID, normalized.PurchasePrice, normalized.SalePrice, effectiveFrom, today); err != nil {
+	if err := writeCatalogItem(ctx, tx, tenantID, normalized, effectiveFrom, today, now); err != nil {
 		return nil, err
 	}
 
@@ -257,6 +219,62 @@ func (s *SQLiteStore) UpsertCatalogItem(
 		normalized.CreatedAt = now
 	}
 	return &normalized, nil
+}
+
+// writeCatalogItem upserts a normalized item and records its price, inside the
+// caller's transaction.
+func writeCatalogItem(
+	ctx context.Context,
+	tx *sql.Tx,
+	tenantID string,
+	item domain.CatalogItem,
+	effectiveFrom, today, now string,
+) error {
+	_, err := tx.ExecContext(
+		ctx,
+		`INSERT INTO catalog_items(id, tenant_id, code, name, kind, unit, purchase_price, sale_price, barcode, tax_group, description, is_active, is_special, min_stock, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET
+		   code = excluded.code,
+		   name = excluded.name,
+		   kind = excluded.kind,
+		   unit = excluded.unit,
+		   purchase_price = excluded.purchase_price,
+		   sale_price = excluded.sale_price,
+		   barcode = excluded.barcode,
+		   tax_group = excluded.tax_group,
+		   description = excluded.description,
+		   is_active = excluded.is_active,
+		   is_special = excluded.is_special,
+		   updated_at = excluded.updated_at`,
+		item.ID,
+		tenantID,
+		item.Code,
+		item.Name,
+		string(item.Kind),
+		item.Unit,
+		ptrFloatValue(item.PurchasePrice),
+		ptrFloatValue(item.SalePrice),
+		ptrStringValue(item.Barcode),
+		ptrStringValue(item.TaxGroup),
+		ptrStringValue(item.Description),
+		boolInt(item.IsActive),
+		boolInt(item.IsSpecial),
+		ptrFloatValue(item.MinStock),
+		now,
+		now,
+	)
+	if err != nil {
+		if isUniqueConstraintError(err) {
+			return newValidationError("Artikal sa istom šifrom već postoji.")
+		}
+		return fmt.Errorf("upsert catalog item: %w", err)
+	}
+
+	// Append an effective-dated price record when the price changed (or seed the
+	// first record for a new item), so work orders can snapshot historical cost.
+	// A future effectiveFrom schedules the change without altering today's price.
+	return recordCatalogCost(ctx, tx, item.ID, item.PurchasePrice, item.SalePrice, effectiveFrom, today)
 }
 
 // serbianDiacritics maps Serbian Latin diacritics to their ASCII equivalents.
@@ -340,6 +358,8 @@ func missingPriceCondition(missing CatalogCleanupMissing) string {
 
 // catalogCleanupWhere builds the shared WHERE clause for a cleanup filter, so
 // the preview and the delete that follows it can never disagree about scope.
+// Special items are left out: their cost is entered per order, so a missing one
+// does not mean the item is unfinished.
 func catalogCleanupWhere(tenantID string, filter CatalogCleanupFilter) (string, []any) {
 	args := []any{tenantID}
 	placeholders := make([]string, 0, len(filter.Kinds))
@@ -348,6 +368,7 @@ func catalogCleanupWhere(tenantID string, filter CatalogCleanupFilter) (string, 
 		args = append(args, string(kind))
 	}
 	where := ` WHERE tenant_id = ?
+		     AND is_special = 0
 		     AND kind IN (` + strings.Join(placeholders, ",") + `)
 		     AND ` + missingPriceCondition(filter.Missing) + `
 	     AND NOT EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.catalog_item_id = catalog_items.id AND sm.tenant_id = catalog_items.tenant_id)`
@@ -415,7 +436,7 @@ func scanCatalogItem(rows *sql.Rows) (domain.CatalogItem, error) {
 	var kind string
 	var purchasePrice, salePrice sql.NullFloat64
 	var barcode, taxGroup, description sql.NullString
-	var isActive int
+	var isActive, isSpecial int
 	var minStock, stockOnHand sql.NullFloat64
 	if err := rows.Scan(
 		&item.ID,
@@ -429,6 +450,7 @@ func scanCatalogItem(rows *sql.Rows) (domain.CatalogItem, error) {
 		&taxGroup,
 		&description,
 		&isActive,
+		&isSpecial,
 		&minStock,
 		&stockOnHand,
 		&item.CreatedAt,
@@ -447,6 +469,7 @@ func scanCatalogItem(rows *sql.Rows) (domain.CatalogItem, error) {
 	item.TaxGroup = nullStringPtr(taxGroup)
 	item.Description = nullStringPtr(description)
 	item.IsActive = isActive != 0
+	item.IsSpecial = isSpecial != 0
 	if minStock.Valid {
 		item.MinStock = &minStock.Float64
 	}

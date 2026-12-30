@@ -19,7 +19,9 @@ const EMPTY: CatalogItem[] = []
  * Loads a page of catalog items through window.api, optionally filtered. The
  * query (kind/q/limit/offset) drives server-side filtering and pagination; the
  * returned total reflects all matches, not just the current page. Results are
- * cached per query and refreshed after any catalog mutation.
+ * cached per query, but every visit (and return to the browser tab) asks the
+ * API again: orders add items too, also from other people's sessions. Rows from
+ * the last visit stay on screen meanwhile.
  */
 export function useCatalogItems(query: CatalogItemQuery = {}): UseCatalogItemsResult {
   const queryClient = useQueryClient()
@@ -29,6 +31,8 @@ export function useCatalogItems(query: CatalogItemQuery = {}): UseCatalogItemsRe
     queryKey: queryKeys.catalogItemList(JSON.parse(serialized) as CatalogItemQuery),
     queryFn: () => window.api.getCatalogItems(JSON.parse(serialized) as CatalogItemQuery),
     placeholderData: keepPreviousData,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   })
 
   useEffect(() => {
@@ -44,7 +48,7 @@ export function useCatalogItems(query: CatalogItemQuery = {}): UseCatalogItemsRe
   return {
     items: result.data?.items ?? EMPTY,
     total: result.data?.total ?? 0,
-    loading: result.isFetching,
+    loading: result.isPending || result.isPlaceholderData,
     reload,
   }
 }

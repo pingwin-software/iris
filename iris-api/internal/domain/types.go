@@ -133,6 +133,9 @@ type CatalogItem struct {
 	TaxGroup      *string         `json:"taxGroup"`
 	Description   *string         `json:"description"`
 	IsActive      bool            `json:"isActive"`
+	// IsSpecial marks an item that came from a line typed onto an order by hand
+	// (posebna usluga / poseban artikal). Its cost is entered per order.
+	IsSpecial bool `json:"isSpecial"`
 	// StockOnHand is the warehouse balance (sum of the article's stock
 	// movements). Read-only and computed; nil for services.
 	StockOnHand *float64 `json:"stockOnHand"`
@@ -182,7 +185,9 @@ type CatalogItemInput struct {
 	Description   *string         `json:"description"`
 	IsActive      bool            `json:"isActive"`
 	MinStock      *float64        `json:"minStock"`
-	EffectiveFrom *string         `json:"effectiveFrom,omitempty"`
+	// IsSpecial keeps the stored flag when omitted (false for a new item).
+	IsSpecial     *bool   `json:"isSpecial,omitempty"`
+	EffectiveFrom *string `json:"effectiveFrom,omitempty"`
 }
 
 // DefaultFirmName is the last-resort display name in the app branding. An

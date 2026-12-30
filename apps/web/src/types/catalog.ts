@@ -1,6 +1,8 @@
 // Catalog of admin-managed articles and services. Mirrors the CatalogItem
 // schema in iris-api/openapi.yaml — a contract-sync point with the Go domain.
 
+import type { BillingDocumentType, InvoiceLineItem, WorkOrderStatus } from './work-order'
+
 export type CatalogItemKind = 'service' | 'article'
 
 export interface CatalogItem {
@@ -21,6 +23,11 @@ export interface CatalogItem {
   taxGroup: string | null
   description: string | null
   isActive: boolean
+  /**
+   * Came from a line typed onto an order by hand (posebna usluga / poseban
+   * artikal). Its cost is entered per order.
+   */
+  isSpecial?: boolean
   /** Read-only on-hand stock (articles only; null for services). */
   stockOnHand?: number | null
   /** Low-stock threshold (articles only; null = none). Editable by admins. */
@@ -40,6 +47,8 @@ export interface CatalogItemInput {
   taxGroup: string | null
   description: string | null
   isActive: boolean
+  /** Admin only; omitted keeps the stored flag. */
+  isSpecial?: boolean
   /** Low-stock threshold, >= 0 or null; articles only (admin). */
   minStock?: number | null
   /**
@@ -69,6 +78,8 @@ export interface CatalogItemQuery {
   kind?: CatalogItemKind
   q?: string
   active?: boolean
+  /** Only special items (true) or only regular ones (false). */
+  special?: boolean
   limit?: number
   offset?: number
   /** Batch lookup by id (max 200 per request; other tenants' ids are never returned). */
@@ -78,6 +89,43 @@ export interface CatalogItemQuery {
 export interface CatalogItemListResult {
   items: CatalogItem[]
   total: number
+}
+
+/** One work-order line of a catalog item. */
+export interface CatalogItemUse {
+  workOrderId: string
+  orderNumber: string
+  clientName: string
+  status: WorkOrderStatus
+  issueDate: string
+  billingDocumentType: BillingDocumentType | null
+  lineId: string
+  quantity: number
+  unit: InvoiceLineItem['unit']
+  unitPrice: number
+  /** Admin-only; null also means the cost is not entered yet. */
+  unitCost: number | null
+}
+
+/**
+ * The work-order lines linked to a catalog item, summed up on read. Mirrors
+ * CatalogItemUsage in iris-api/openapi.yaml.
+ */
+export interface CatalogItemUsage {
+  /** Orders with the item, cancelled ones included. */
+  orderCount: number
+  lastUnitPrice: number | null
+  lastUsedOn: string | null
+  /** Without cancelled orders. */
+  revenue: number
+  /** Admin-only (null otherwise); also null while no line has a cost. */
+  lastUnitCost: number | null
+  /** Admin-only (null otherwise): over lines with a known cost. */
+  profit: number | null
+  /** Admin-only (null otherwise). */
+  uncostedLines: number | null
+  /** Newest order first. */
+  uses: CatalogItemUse[]
 }
 
 /**

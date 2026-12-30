@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
+> The special-items parts below (Tasks 1 and 2, "no migration") were replaced the same day: see D-034.
+
 **Goal:** Cut scrolling in everyday work and give special items a home.
 
 **Architecture:** A read-only `/special-items` API aggregates ad-hoc lines from work orders. The web gets shared cost-entry helpers, a special-items tab and page, a sticky form bar and collapsible sections.

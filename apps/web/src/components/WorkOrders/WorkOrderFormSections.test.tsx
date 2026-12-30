@@ -134,7 +134,7 @@ describe("WorkOrderForm sections and bar", () => {
     expect(section(/^Klijent/)).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("saves from the bar and leaves a priced special item out of the catalog", async () => {
+  it("saves from the bar without writing a special item to the catalog itself", async () => {
     const createCatalogItem = vi.fn();
     Object.assign(window.api, { createCatalogItem });
     const onSubmit = vi.fn().mockResolvedValue(undefined);
@@ -143,6 +143,18 @@ describe("WorkOrderForm sections and bar", () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0][0].invoiceDraft.lineItems[0].catalogItemId).toBeNull();
     expect(createCatalogItem).not.toHaveBeenCalled();
+  });
+
+  it("keeps the cost empty when nobody typed one", async () => {
+    const uncosted = {
+      ...order,
+      invoiceDraft: { ...order.invoiceDraft, lineItems: [{ ...special, unitCost: null }] },
+    } as unknown as WorkOrder;
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<WorkOrderForm initialData={uncosted} onSubmit={onSubmit} onCancel={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Sačuvaj nalog" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0].invoiceDraft.lineItems[0].unitCost).toBeNull();
   });
 
   it("opens a folded section that has an error", async () => {
@@ -160,11 +172,16 @@ describe("WorkOrderForm sections and bar", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("links a saved special item to its page", () => {
-    render(<WorkOrderForm initialData={order} onSubmit={vi.fn()} onCancel={vi.fn()} />);
-    expect(screen.getByRole("link", { name: /Laminacija/ })).toHaveAttribute(
-      "href",
-      "/catalog/special?kind=service&name=Laminacija",
-    );
+  it("keeps a saved special line marked, linked and editable", async () => {
+    Object.assign(window.api, {
+      getCatalogItemById: vi.fn().mockResolvedValue({ id: "s1", kind: "service", isSpecial: true }),
+    });
+    const saved = {
+      ...order,
+      invoiceDraft: { ...order.invoiceDraft, lineItems: [{ ...special, catalogItemId: "s1" }] },
+    };
+    render(<WorkOrderForm initialData={saved} onSubmit={vi.fn()} onCancel={vi.fn()} />);
+    expect(await screen.findByText("Posebno")).toHaveAttribute("href", "/catalog/s1");
+    expect(screen.queryByRole("button", { name: /^Izmeni stavku/ })).not.toBeInTheDocument();
   });
 });

@@ -594,9 +594,16 @@ func (s *FixtureStore) CreateWorkOrder(
 		Communication: normalizeCommunication(input.Communication, sequence, nil),
 	}
 
+	special, err := linkSpecialLines(
+		fixtureSpecialItemCatalog{s}, newOrder.InvoiceDraft.LineItems, nil, newOrder.BillingDocumentType, newOrder.ID,
+		newOrder.JobDescription,
+	)
+	if err != nil {
+		return nil, err
+	}
 	costs := s.catalogPurchasePricesLocked(catalogItemIDs(newOrder.InvoiceDraft.LineItems))
 	newOrder.InvoiceDraft.LineItems, newOrder.Profit, newOrder.NeedsCostReview = applyLineItemCosts(
-		newOrder.InvoiceDraft.LineItems, costs, nil, costModeCreate,
+		newOrder.InvoiceDraft.LineItems, costs, special, nil, costModeCreate,
 	)
 	if newOrder.NeedsCostReview {
 		newOrder.Events = applyCostReviewEvents(newOrder.Events, false, true, input.IssuedBy, createdAt)
@@ -637,10 +644,18 @@ func (s *FixtureStore) UpdateWorkOrder(
 		if !workOrder.IsCompleted && updated.IsCompleted {
 			mode = costModeCompletion
 		}
+		special, err := linkSpecialLines(
+			fixtureSpecialItemCatalog{s}, updated.InvoiceDraft.LineItems, workOrder.InvoiceDraft.LineItems,
+			updated.BillingDocumentType, updated.ID,
+			updated.JobDescription, workOrder.JobDescription,
+		)
+		if err != nil {
+			return nil, err
+		}
 		costs := s.catalogPurchasePricesLocked(catalogItemIDs(updated.InvoiceDraft.LineItems))
 		wasNeeded := workOrder.NeedsCostReview
 		updated.InvoiceDraft.LineItems, updated.Profit, updated.NeedsCostReview = applyLineItemCosts(
-			updated.InvoiceDraft.LineItems, costs, workOrder.InvoiceDraft.LineItems, mode,
+			updated.InvoiceDraft.LineItems, costs, special, workOrder.InvoiceDraft.LineItems, mode,
 		)
 		actor := updated.IssuedBy
 		if updated.ExecutedBy != nil && *updated.ExecutedBy != "" {

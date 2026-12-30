@@ -179,6 +179,9 @@ func (s *FixtureStore) StockLevels(_ context.Context, query StockLevelQuery) (do
 				row.lastMovementAt = &at
 			}
 		}
+		if item.IsSpecial && !row.hasMovements {
+			continue
+		}
 		rows = append(rows, row)
 	}
 	return buildStockLevelList(rows, s.openReservationsLocked(), query), nil

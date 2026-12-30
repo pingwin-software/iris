@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { CatalogItem } from "@/types/catalog";
 import type { InvoiceLineItem, WorkOrder } from "@/types/work-order";
-import { groupSpecialItems, moveSpecialItemToCatalog, specialItemPath } from "./special-items";
+import { catalogItemUsage, linkSpecialLines, type SpecialItemCatalog } from "./special-items";
 
 function line(id: string, overrides: Partial<InvoiceLineItem> = {}): InvoiceLineItem {
   return {
@@ -17,91 +17,81 @@ function line(id: string, overrides: Partial<InvoiceLineItem> = {}): InvoiceLine
   };
 }
 
-function order(id: string, lineItems: InvoiceLineItem[], status = "new"): WorkOrder {
+function order(id: string, lineItems: InvoiceLineItem[], overrides: Partial<WorkOrder> = {}): WorkOrder {
   return {
     id,
     orderNumber: `RN-${id}`,
     clientName: "Kupac",
-    status,
+    status: "new",
     issueDate: `2026-12-0${id}`,
     billingDocumentType: "invoice",
     invoiceDraft: { lineItems },
+    ...overrides,
   } as unknown as WorkOrder;
 }
 
-const created = { id: "new-item", name: "Montaža", kind: "service", salePrice: 90 } as CatalogItem;
-
-const input = { name: "Montaža", unit: "kom", salePrice: 100, purchasePrice: null, taxGroup: "DJ" };
-
-function stubApi(orders: WorkOrder[], catalog: CatalogItem[] = []) {
-  const api = {
-    getCatalogItems: vi.fn().mockResolvedValue({ items: catalog, total: catalog.length }),
-    createCatalogItem: vi.fn().mockResolvedValue(created),
-    getWorkOrderById: vi.fn(async (id: string) => orders.find((o) => o.id === id) ?? null),
-    updateWorkOrder: vi.fn().mockResolvedValue(orders[0]),
+function catalogOf(items: CatalogItem[], usedElsewhere = false): SpecialItemCatalog {
+  return {
+    items: () => items,
+    create: (input) => {
+      const item = { ...input, id: `s${items.length + 1}`, code: "" };
+      items.push(item);
+      return item;
+    },
+    update: (id, changes) => {
+      const index = items.findIndex((item) => item.id === id);
+      items[index] = { ...items[index], ...changes };
+    },
+    usedElsewhere: () => usedElsewhere,
   };
-  vi.stubGlobal("window", { api });
-  return api;
 }
 
-afterEach(() => vi.unstubAllGlobals());
-
-describe("specialItemPath", () => {
-  it("carries any name safely", () => {
-    const path = specialItemPath("goods", "  Kutija **50%**  / A&B ")!;
-    const params = new URLSearchParams(path.split("?")[1]);
-    expect(params.get("name")).toBe("Kutija 50% / A&B");
-    expect(params.get("kind")).toBe("goods");
-  });
-
-  it("has no page for a line without a name", () => {
-    expect(specialItemPath("service", "  ")).toBeNull();
-  });
-});
-
-describe("groupSpecialItems", () => {
-  it("joins one name across orders and leaves catalog lines out", () => {
-    const [group, ...rest] = groupSpecialItems([
-      order("2", [line("a", { unitCost: 40 }), line("b", { catalogItemId: "c1" })]),
-      order("1", [line("a", { description: "**montaža** " })]),
-      order("3", [line("a", { unitCost: 10 })], "cancelled"),
-    ]);
-    expect(rest).toHaveLength(0);
-    expect(group.item).toMatchObject({ orderCount: 3, revenue: 400, profit: 120, uncostedLines: 1 });
-    expect(group.uses).toHaveLength(3);
+describe("catalogItemUsage", () => {
+  it("sums the item's lines and leaves cancelled orders out of the totals", () => {
+    const usage = catalogItemUsage(
+      [
+        order("3", [line("a", { catalogItemId: "c1", unitCost: 40 }), line("b")]),
+        order("2", [line("a", { catalogItemId: "c1" })]),
+        order("1", [line("a", { catalogItemId: "c1", unitCost: 10 })], { status: "cancelled" }),
+      ],
+      "c1",
+    );
+    expect(usage).toMatchObject({ orderCount: 3, revenue: 400, profit: 120, uncostedLines: 1, lastUnitCost: 40 });
+    expect(usage.uses).toHaveLength(3);
   });
 });
 
-describe("moveSpecialItemToCatalog", () => {
-  it("creates the item and links only its lines, with their prices untouched", async () => {
-    const orders = [order("1", [line("a"), line("b", { description: "Drugo" })])];
-    const api = stubApi(orders);
-    const result = await moveSpecialItemToCatalog(groupSpecialItems(orders)[0], input);
-    expect(result).toEqual({ item: created, failed: [] });
-    expect(api.updateWorkOrder).toHaveBeenCalledWith("1", {
-      invoiceDraft: {
-        lineItems: [
-          expect.objectContaining({ id: "a", catalogItemId: "new-item", unitPrice: 100 }),
-          expect.objectContaining({ id: "b", catalogItemId: null }),
-        ],
-      },
-    });
+describe("linkSpecialLines", () => {
+  it("adds one special item for the same name and takes PDV out of otkup goods", () => {
+    const items: CatalogItem[] = [];
+    const goods = { kind: "goods", description: "Ram", unitPrice: 120 } as const;
+    const linked = linkSpecialLines(
+      catalogOf(items),
+      order("1", [line("a", goods), line("b", { ...goods, description: " **RAM** " }), line("c", { description: " " })], {
+        billingDocumentType: "cashCollection",
+      }),
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ name: "Ram", kind: "article", salePrice: 100, isSpecial: true });
+    expect(linked.map((entry) => entry.catalogItemId)).toEqual(["s1", "s1", null]);
   });
 
-  it("reuses an item of the same name", async () => {
-    const orders = [order("1", [line("a")])];
-    const api = stubApi(orders, [{ ...created, id: "old" }]);
-    const result = await moveSpecialItemToCatalog(groupSpecialItems(orders)[0], input);
-    expect(api.createCatalogItem).not.toHaveBeenCalled();
-    expect(result.item.id).toBe("old");
+  it("prefers a regular item of the same name", () => {
+    const regular = { id: "r", name: "montaža", kind: "service", isActive: true, isSpecial: false } as CatalogItem;
+    const items = [regular];
+    expect(linkSpecialLines(catalogOf(items), order("1", [line("a")]))[0].catalogItemId).toBe("r");
+    expect(items).toHaveLength(1);
   });
 
-  it("reports the orders it could not link and still does the others", async () => {
-    const orders = [order("1", [line("a")]), order("2", [line("a")])];
-    const api = stubApi(orders);
-    api.updateWorkOrder.mockRejectedValueOnce(new Error("locked"));
-    const result = await moveSpecialItemToCatalog(groupSpecialItems(orders)[0], input);
-    expect(result.failed).toEqual(["RN-1"]);
-    expect(api.updateWorkOrder).toHaveBeenCalledTimes(2);
+  it.each([
+    [false, 1],
+    [true, 2],
+  ])("renames the item with its line unless it is used elsewhere (%s)", (usedElsewhere, count) => {
+    const items: CatalogItem[] = [];
+    const catalog = catalogOf(items, usedElsewhere);
+    const saved = linkSpecialLines(catalog, order("1", [line("a", { description: "Montza" })]));
+    linkSpecialLines(catalog, order("1", [{ ...saved[0], description: "Montaža" }]), saved);
+    expect(items).toHaveLength(count);
+    expect(items.at(-1)!.name).toBe("Montaža");
   });
 });

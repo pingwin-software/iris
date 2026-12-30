@@ -40,10 +40,9 @@ import { OrderForecastLine } from "@/components/planning/OrderForecastLine";
 import { WorkOrderDescription } from "@/components/WorkOrders/WorkOrderDescription";
 import { WorkOrderPreviewPane } from "@/components/WorkOrders/WorkOrderPdfPreview";
 import { WorkOrderPrintSheet } from "@/components/WorkOrders/WorkOrderPrintSheet";
-import type { Customer, InvoiceLineItemKind, Location, WorkOrder } from "@/types/work-order";
+import type { Customer, Location, WorkOrder } from "@/types/work-order";
 import { formatActionError, reportUnexpectedError } from "@/lib/errors";
 import { collectUncostedRows } from "@/lib/work-orders/bulk-cost";
-import { specialItemPath } from "@/lib/special-items";
 import { lineMargin, workOrderMargin } from "@/lib/work-orders/margin";
 import { formatParcelSummary, formatPostageSummary } from "@/lib/work-orders/parcels";
 import {
@@ -726,7 +725,7 @@ function DetailBody({
                             <RichText text={line.description} />
                           </Link>
                         ) : (
-                          <SpecialLineName line={line} saved={order.invoiceDraft.lineItems.length > 0} />
+                          <RichText text={line.description} />
                         )}
                       </div>
                       <div className="mt-0.5 text-[10px] uppercase tracking-[0.7px] text-[color:var(--iris-ink-mute)]">
@@ -1064,29 +1063,6 @@ function marginColor(value: number | null): string {
 /** Once the order is done, its completion date replaces the deadline on top. */
 function completionShown(order: WorkOrder): boolean {
   return order.isCompleted && Boolean(order.completionDate);
-}
-
-/** A line typed by hand: opens the same item among the special items. */
-function SpecialLineName({
-  line,
-  saved,
-}: {
-  line: { kind: InvoiceLineItemKind; description: string };
-  /** False for the stand-in row of an order without lines. */
-  saved: boolean;
-}): React.JSX.Element {
-  const { t } = useTranslation();
-  const path = saved ? specialItemPath(line.kind, line.description) : null;
-  if (!path) return <RichText text={line.description} />;
-  return (
-    <Link
-      to={path}
-      className="underline-offset-2 hover:underline"
-      title={t("workOrders.form.openSpecialItem", { name: stripRichText(line.description) })}
-    >
-      <RichText text={line.description} />
-    </Link>
-  );
 }
 
 /** One line under the header: what comes next, by when, and the client notice. */

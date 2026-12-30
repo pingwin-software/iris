@@ -33,6 +33,9 @@ func (s *FixtureStore) CatalogItems(
 		if query.Kind != "" && item.Kind != query.Kind {
 			continue
 		}
+		if query.Special != nil && item.IsSpecial != *query.Special {
+			continue
+		}
 		if query.ActiveOnly && !item.IsActive {
 			continue
 		}
@@ -167,6 +170,9 @@ func (s *FixtureStore) DeleteCatalogItem(_ context.Context, id string) error {
 // the two single-price modes falls back to the narrowest sweep (both prices
 // missing), mirroring the SQLite store.
 func matchesCatalogCleanup(item domain.CatalogItem, filter CatalogCleanupFilter) bool {
+	if item.IsSpecial {
+		return false
+	}
 	inKind := false
 	for _, kind := range filter.Kinds {
 		if item.Kind == kind {

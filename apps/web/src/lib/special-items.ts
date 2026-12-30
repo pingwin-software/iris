@@ -1,63 +1,42 @@
 import { stripRichText } from '@/lib/rich-text'
-import { catalogKindFor, findCatalogItemByName } from '@/lib/work-orders/catalog-price-sync'
-import type { CatalogItem, CatalogItemInput } from '@/types/catalog'
-import type { SpecialItemDetail } from '@/types/special-items'
-import type { InvoiceLineItem, InvoiceLineItemKind, WorkOrder } from '@/types/work-order'
+import { catalogKindFor, netCatalogPrice } from '@/lib/work-orders/catalog-price-sync'
+import { vatRateForTaxGroup } from '@/shared/utils/vat'
+import type { CatalogItem, CatalogItemKind, CatalogItemUsage } from '@/types/catalog'
+import type { InvoiceLineItem, WorkOrder } from '@/types/work-order'
 
-/** The item's name as shown: no bold markers, single spaces. */
+// Fixture-mode twin of iris-api/internal/specialitems and internal/store/special_items.go:
+// work typed onto an order by hand is kept in the catalog as a special item.
+
+/** The item's name in the catalog: no bold markers, single spaces. */
 export function specialItemName(description: string | null | undefined): string {
   return stripRichText(description).trim().replace(/\s+/g, ' ')
 }
 
-/** The form names are compared in. Twin of NameKey in iris-api/internal/specialitems. */
+/** The form names are compared in. */
 export function specialItemKey(description: string | null | undefined): string {
   return specialItemName(description).toLowerCase()
 }
 
-/** The page of a special item, or null for a line without a name. */
-export function specialItemPath(
-  kind: InvoiceLineItemKind,
-  description: string | null | undefined,
-): string | null {
-  const name = specialItemName(description)
-  if (!name) return null
-  return `/catalog/special?${new URLSearchParams({ kind, name }).toString()}`
-}
-
-/**
- * Every special item of the orders with its uses, for fixture mode. Orders come
- * newest first. Twin of Group in iris-api/internal/specialitems.
- */
-export function groupSpecialItems(orders: WorkOrder[]): SpecialItemDetail[] {
-  const groups = new Map<string, SpecialItemDetail>()
+/** The order lines of one catalog item, summed up. Orders come newest first. */
+export function catalogItemUsage(orders: WorkOrder[], catalogItemId: string): CatalogItemUsage {
+  const usage: CatalogItemUsage = {
+    orderCount: 0,
+    lastUnitPrice: null,
+    lastUsedOn: null,
+    revenue: 0,
+    lastUnitCost: null,
+    profit: 0,
+    uncostedLines: 0,
+    uses: [],
+  }
   for (const order of orders) {
-    const seen = new Set<string>()
-    for (const line of order.invoiceDraft.lineItems) {
-      const name = specialItemName(line.description)
-      if (line.catalogItemId || !name) continue
-      const key = `${line.kind}:${name.toLowerCase()}`
-      let group = groups.get(key)
-      if (!group) {
-        group = {
-          item: {
-            name,
-            kind: line.kind,
-            unit: line.unit,
-            lastUnitPrice: line.unitPrice,
-            lastUsedOn: order.issueDate,
-            orderCount: 0,
-            revenue: 0,
-            lastUnitCost: null,
-            profit: 0,
-            uncostedLines: 0,
-          },
-          uses: [],
-        }
-        groups.set(key, group)
-      }
-      const { item } = group
+    const lines = order.invoiceDraft.lineItems.filter((line) => line.catalogItemId === catalogItemId)
+    if (lines.length > 0) usage.orderCount += 1
+    for (const line of lines) {
       const unitCost = line.unitCost ?? null
-      group.uses.push({
+      usage.lastUnitPrice ??= line.unitPrice
+      usage.lastUsedOn ??= order.issueDate
+      usage.uses.push({
         workOrderId: order.id,
         orderNumber: order.orderNumber,
         clientName: order.clientName,
@@ -70,79 +49,103 @@ export function groupSpecialItems(orders: WorkOrder[]): SpecialItemDetail[] {
         unitPrice: line.unitPrice,
         unitCost,
       })
-      if (!seen.has(key)) {
-        seen.add(key)
-        item.orderCount += 1
-      }
-      if (unitCost === null) item.uncostedLines = (item.uncostedLines ?? 0) + 1
-      else item.lastUnitCost ??= unitCost
+      if (unitCost === null) usage.uncostedLines = (usage.uncostedLines ?? 0) + 1
+      else usage.lastUnitCost ??= unitCost
       if (order.status === 'cancelled') continue
-      item.revenue += line.unitPrice * line.quantity
-      if (unitCost !== null) {
-        item.profit = (item.profit ?? 0) + (line.unitPrice - unitCost) * line.quantity
-      }
+      usage.revenue += line.unitPrice * line.quantity
+      if (unitCost !== null) usage.profit = (usage.profit ?? 0) + (line.unitPrice - unitCost) * line.quantity
     }
   }
-  return [...groups.values()]
+  return usage
 }
 
-/** The order's lines with every use of the special item linked to the catalog, or null if none is left. */
-function linkLines(
-  order: WorkOrder,
-  kind: InvoiceLineItemKind,
-  key: string,
-  catalogItemId: string,
-): InvoiceLineItem[] | null {
-  let changed = false
-  const lineItems = order.invoiceDraft.lineItems.map((line) => {
-    if (line.catalogItemId || line.kind !== kind || specialItemKey(line.description) !== key) return line
-    changed = true
-    return { ...line, catalogItemId }
-  })
-  return changed ? lineItems : null
+export interface SpecialItemCatalog {
+  items: () => CatalogItem[]
+  create: (item: Omit<CatalogItem, 'id' | 'code'>) => CatalogItem
+  update: (id: string, changes: Partial<CatalogItem>) => void
+  /** Whether another order, or a stock movement, needs the item as it is. */
+  usedElsewhere: (id: string) => boolean
 }
 
-export interface MoveToCatalogResult {
-  item: CatalogItem
-  /** Order numbers that could not be linked; running the move again retries them. */
-  failed: string[]
+const matches = (item: CatalogItem, kind: CatalogItemKind, key: string): boolean =>
+  item.kind === kind && specialItemKey(item.name) === key
+
+function findItem(items: CatalogItem[], kind: CatalogItemKind, key: string): CatalogItem | undefined {
+  const named = items.filter((item) => matches(item, kind, key))
+  return named.find((item) => !item.isSpecial && item.isActive) ?? named.find((item) => item.isSpecial)
 }
 
 /**
- * Moves a special item into the catalog: creates the catalog item, or reuses the
- * one of the same name and kind as it is, then links the lines on existing
- * orders to it. The prices on those orders stay what they were.
+ * The order's lines with every hand-typed one linked to the catalog item of its
+ * name and kind, or to a new special item. Correcting the name of a typed line
+ * renames its item while nothing else uses it. `prior` are the lines before
+ * this save.
  */
-export async function moveSpecialItemToCatalog(
-  detail: SpecialItemDetail,
-  input: Pick<CatalogItemInput, 'name' | 'unit' | 'salePrice' | 'purchasePrice' | 'taxGroup'>,
-): Promise<MoveToCatalogResult> {
-  const kind = catalogKindFor(detail.item.kind)
-  const item =
-    (await findCatalogItemByName(input.name, kind)) ??
-    (await window.api.createCatalogItem({
-      code: '',
-      kind,
-      barcode: null,
-      description: null,
-      isActive: true,
-      ...input,
-    }))
-  const key = specialItemKey(detail.item.name)
-  const orders = new Map(detail.uses.map((use) => [use.workOrderId, use.orderNumber]))
-  const failed: string[] = []
-  for (const [orderId, orderNumber] of orders) {
-    try {
-      // Read the order again: the list may be older than someone's last edit.
-      const order = await window.api.getWorkOrderById(orderId)
-      const lineItems = order && linkLines(order, detail.item.kind, key, item.id)
-      if (!lineItems) continue
-      await window.api.updateWorkOrder(orderId, {
-        invoiceDraft: { ...order.invoiceDraft, lineItems },
-      })
-    } catch {
-      failed.push(orderNumber)
+export function linkSpecialLines(
+  catalog: SpecialItemCatalog,
+  order: Pick<WorkOrder, 'billingDocumentType' | 'invoiceDraft'>,
+  prior: InvoiceLineItem[] = [],
+): InvoiceLineItem[] {
+  const byId = (id: string | null | undefined): CatalogItem | undefined =>
+    id ? catalog.items().find((item) => item.id === id) : undefined
+  const net = (line: InvoiceLineItem, taxGroup: string | null): number | null =>
+    line.unitPrice > 0
+      ? netCatalogPrice(line.unitPrice, line.kind, order.billingDocumentType, vatRateForTaxGroup(taxGroup))
+      : null
+
+  const lines = order.invoiceDraft.lineItems.map((line) => ({ ...line }))
+  for (const line of lines) {
+    const name = specialItemName(line.description)
+    const key = specialItemKey(line.description)
+    const kind = catalogKindFor(line.kind)
+    const before = prior.find((candidate) => candidate.id === line.id)
+    if (!line.catalogItemId && byId(before?.catalogItemId)?.isSpecial) {
+      line.catalogItemId = before!.catalogItemId
     }
+
+    let item: CatalogItem | undefined
+    if (line.catalogItemId) {
+      const linked = byId(line.catalogItemId)
+      if (!linked?.isSpecial) continue
+      item = linked
+      const renamed =
+        name !== '' &&
+        before?.catalogItemId === linked.id &&
+        matches(linked, catalogKindFor(before.kind), specialItemKey(before.description)) &&
+        !matches(linked, kind, key)
+      if (renamed) {
+        item = findItem(catalog.items(), kind, key)
+        const shared =
+          lines.some((other) => other !== line && other.catalogItemId === linked.id) ||
+          catalog.usedElsewhere(linked.id)
+        if (!item && !shared) {
+          catalog.update(linked.id, { name, kind })
+          item = byId(linked.id)
+        }
+      }
+    } else {
+      if (!name) continue
+      item = findItem(catalog.items(), kind, key)
+    }
+
+    if (!item) {
+      item = catalog.create({
+        name,
+        kind,
+        unit: line.unit,
+        purchasePrice: null,
+        salePrice: net(line, null),
+        barcode: null,
+        taxGroup: 'DJ',
+        description: null,
+        isActive: true,
+        isSpecial: true,
+      })
+    } else if (item.isSpecial && item.salePrice === null) {
+      const salePrice = net(line, item.taxGroup)
+      if (salePrice !== null) catalog.update(item.id, { salePrice })
+    }
+    line.catalogItemId = item.id
   }
-  return { item, failed }
+  return lines
 }

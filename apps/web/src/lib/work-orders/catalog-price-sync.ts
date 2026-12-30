@@ -123,7 +123,8 @@ export function collectCatalogPriceChanges(params: {
   for (const line of lines) {
     if (!line.catalogItemId) continue;
     const item = catalogItems.get(line.catalogItemId);
-    if (!item) continue;
+    // A special item's price differs from job to job, so an order never changes it.
+    if (!item || item.isSpecial) continue;
     const rate = vatRateForTaxGroup(item.taxGroup);
     if (!priceWasSet(line, billingDocumentType, baseline, rate)) continue;
     const next = netCatalogPrice(line.unitPrice, line.kind, billingDocumentType, rate);
@@ -167,23 +168,10 @@ function appliedChange(item: CatalogItem, salePrice: number): AppliedPriceChange
   };
 }
 
-/** An existing catalog item with the same name (any case) and kind, if any. */
-export async function findCatalogItemByName(
-  name: string,
-  kind: CatalogItemKind,
-): Promise<CatalogItem | null> {
-  const { items } = await window.api.getCatalogItems({ q: name, kind, limit: 50 });
-  const wanted = name.trim().toLocaleLowerCase("sr-Latn");
-  return (
-    items.find((item) => item.name.trim().toLocaleLowerCase("sr-Latn") === wanted) ?? null
-  );
-}
-
 /**
  * Writes an admin's pricing back to the catalog after the order is saved: an
  * edited catalog line's price becomes the item's sale price (net, effective
- * today). Special lines stay special; an admin moves them to the catalog from
- * their own page (lib/special-items.ts). Resolves with the changed prices and
+ * today). Special items are left alone. Resolves with the changed prices and
  * throws if any write failed (after trying the rest).
  */
 export async function syncCatalogFromOrder(params: {

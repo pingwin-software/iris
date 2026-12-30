@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/LosBobes/iris/iris-api/internal/domain"
+	"github.com/LosBobes/iris/iris-api/internal/specialitems"
 	"github.com/LosBobes/iris/iris-api/internal/store"
 	"github.com/go-chi/chi/v5"
 )
@@ -43,6 +44,11 @@ func (s *Server) handleCatalogItems(w http.ResponseWriter, r *http.Request) {
 	switch kind := domain.CatalogItemKind(values.Get("kind")); kind {
 	case domain.CatalogItemKindService, domain.CatalogItemKindArticle:
 		query.Kind = kind
+	}
+	switch values.Get("special") {
+	case "true", "false":
+		special := values.Get("special") == "true"
+		query.Special = &special
 	}
 	result, err := s.store.CatalogItems(r.Context(), query)
 	if err != nil {
@@ -142,6 +148,30 @@ func (s *Server) handleCatalogItemByID(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, item)
 }
 
+// handleCatalogItemUsage returns the work-order lines that use a catalog item,
+// without cost figures unless the caller is an admin.
+func (s *Server) handleCatalogItemUsage(w http.ResponseWriter, r *http.Request) {
+	item, err := s.store.CatalogItemByID(r.Context(), chi.URLParam(r, "id"))
+	if err != nil {
+		writeServerError(w, r, err)
+		return
+	}
+	if item == nil {
+		writeAPIError(w, r, http.StatusNotFound, "Stavka cenovnika nije pronađena.", nil)
+		return
+	}
+	orders, err := s.store.WorkOrders(r.Context(), store.WorkOrderListQuery{Summary: true})
+	if err != nil {
+		writeServerError(w, r, err)
+		return
+	}
+	usage := specialitems.Usage(orders.Items, item.ID)
+	if !isAdmin(r) {
+		specialitems.StripCost(&usage)
+	}
+	writeJSON(w, http.StatusOK, usage)
+}
+
 // handleCatalogItemCostHistory returns an item's effective-dated cost records
 // (admin only) for the catalog detail view, newest period first.
 func (s *Server) handleCatalogItemCostHistory(w http.ResponseWriter, r *http.Request) {
@@ -215,6 +245,17 @@ func (s *Server) handleUpsertCatalogItem(w http.ResponseWriter, r *http.Request)
 	}
 	if id := chi.URLParam(r, "id"); id != "" {
 		item.ID = id
+	}
+	if input.IsSpecial != nil {
+		item.IsSpecial = *input.IsSpecial
+	} else if item.ID != "" {
+		// A client that does not know the flag must not clear it.
+		stored, err := s.store.CatalogItemByID(r.Context(), item.ID)
+		if err != nil {
+			writeServerError(w, r, err)
+			return
+		}
+		item.IsSpecial = stored != nil && stored.IsSpecial
 	}
 	result, err := s.store.UpsertCatalogItem(r.Context(), item, effectiveFrom)
 	if err != nil {

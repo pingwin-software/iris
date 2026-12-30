@@ -255,6 +255,7 @@ func (s *Server) Routes() http.Handler {
 		protected.Delete("/enum-values/{id}", s.requireAdmin(s.handleDeleteEnumValue))
 		protected.Get("/catalog-items", s.handleCatalogItems)
 		protected.Get("/catalog-items/{id}", s.handleCatalogItemByID)
+		protected.Get("/catalog-items/{id}/usage", s.handleCatalogItemUsage)
 		protected.Get("/catalog-items/{id}/cost-history", s.requireAdmin(s.handleCatalogItemCostHistory))
 		protected.Post("/catalog-items", s.requireAdmin(s.handleUpsertCatalogItem))
 		// Admin bulk cleanup: drop items of the selected ?kind=s left without
@@ -266,8 +267,6 @@ func (s *Server) Routes() http.Handler {
 		// full upsert.
 		protected.Put("/catalog-items/{id}", s.handleUpsertCatalogItem)
 		protected.Delete("/catalog-items/{id}", s.requireAdmin(s.handleDeleteCatalogItem))
-		protected.Get("/special-items", s.handleSpecialItems)
-		protected.Get("/special-items/uses", s.handleSpecialItemUses)
 		stock.Get("/stock", s.handleStockLevels)
 		stock.Get("/stock/movements", s.handleStockMovements)
 		stock.Post("/stock/receipts", s.handlePostStockReceipt)
