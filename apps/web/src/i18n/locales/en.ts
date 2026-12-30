@@ -83,6 +83,8 @@ export const en: typeof sr = {
       darkHint: 'Less eye strain',
       system: 'System',
       systemHint: 'Follows the device setting',
+      holiday: 'Holiday decorations',
+      holidayHint: 'On this device only, until 14 January',
     },
     font: {
       title: 'Text size',
@@ -1703,6 +1705,10 @@ export const en: typeof sr = {
     done: 'Done',
     close: 'Close',
     entries: {
+      holiday: {
+        title: 'Iris has decorated the workshop',
+        body: 'The flower wears a Santa hat, lights twinkle along the top, and a little snow falls when you open Iris (no shovelling required). Printed orders stay serious. The decorations come down by themselves after **Serbian New Year**, 14 January, and return on **24 December**. Holidayed out already? Switch off **Holiday decorations** on this device in **Settings**, on the **Theme** card.',
+      },
       printLayout: {
         title: 'Arrange the work order yourself',
         body: '**Settings** has a new card, **Work order layout**. It opens the real work order sheet, where you **drag** the blocks (client, items, finishing, note…) where you want them, **resize** them by an edge and switch off the ones you do not need with **x**. The sheet is filled with your own orders, the longest one included, so you see at once what fits. What does not fit in a block is not lost: the block says **continued on the next page**, and there it is printed in full. **Undo** takes a step back and **Back to default** brings the built-in layout back. Nothing changes on paper until you click **Save layout**. We finished our design; feel free to fix it.',

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { PublicOrganization } from "@/types/settings";
 import { IrisMark } from "@/components/brand/IrisMark";
+import { Snowfall } from "@/components/holiday/Holiday";
 
 /**
  * Shared frame of both sign-in steps: the masthead (Iris, or the
@@ -33,6 +34,8 @@ export function LoginShell({
               "radial-gradient(ellipse at 30% 20%, rgba(120,100,70,0.04) 0%, transparent 60%)",
           }}
         />
+
+        <Snowfall />
 
         <div className="relative flex w-full max-w-5xl flex-col items-stretch gap-6 sm:gap-8 lg:flex-row lg:items-center lg:justify-center lg:gap-20">
           {/* Masthead */}
@@ -103,7 +106,7 @@ function IrisWordmark(): React.JSX.Element {
       }}
       className="flex select-none items-center justify-center gap-3 text-[44px] font-normal leading-none tracking-[-1.5px] text-foreground sm:text-[56px] sm:tracking-[-2px] lg:flex-col lg:items-start"
     >
-      <IrisMark className="h-12 w-12 shrink-0 text-foreground sm:h-14 sm:w-14 lg:h-16 lg:w-16" aria-hidden />
+      <IrisMark className="h-12 w-12 shrink-0 text-foreground sm:h-14 sm:w-14 lg:h-16 lg:w-16" aria-hidden festive />
       <span>Iris</span>
     </div>
   );

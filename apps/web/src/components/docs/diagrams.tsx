@@ -1098,7 +1098,7 @@ export function SettingsScopeDiagram(): React.JSX.Element {
       title: "Moj uređaj",
       who: "svako za sebe",
       reach: "važi samo na ovom uređaju",
-      items: ["jezik", "tema (svetla, tamna)", "veličina teksta", "gustina liste naloga"],
+      items: ["jezik", "tema (svetla, tamna)", "praznični ukrasi", "veličina teksta", "gustina liste naloga"],
       tone: "neutral",
     },
     {
