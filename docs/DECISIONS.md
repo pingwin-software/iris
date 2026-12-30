@@ -384,4 +384,20 @@ This document records the project-level architectural decisions (ADRs) that shap
 
 ---
 
-*Last verified against the checked-in repository state on 2026-12-28.*
+## D-033: On-premises installs are updated from a button, by a separate updater
+- **Status**: `accepted`. Runbook: `deploy/nas/README.md`. (D-032 is the Windows installers decision, on its own branch.)
+- **Context**: An on-premises server is often unreachable for us once the installation is done, but it still needs new versions. The shop's administrator should be able to install one without a terminal and without being able to break Iris.
+- **Decision**:
+  - **A separate container does it.** Controlling Docker equals root on the host, so the API never gets the Docker socket. `cmd/updater` has it, publishes no ports, and shares one folder with the API: status one way (read-only for the API), a request the other. A request can only name the version the updater itself offers.
+  - **We approve versions.** The updater offers what the `:stable` image tag points to (version read from the image label); the "Offer a version to on-premises installs" workflow moves the tag. `:latest` follows every merge and is not used for the app. Installs pin an exact version (`IRIS_VERSION`).
+  - **Copy first, roll back whole.** Iris is stopped, the database dumped, the new version started and checked. If it does not start, the image and the database both go back, because migrations only go forward. A journal on disk lets a restart resume: an interrupted install goes forward first, since Docker may already have started the new version and people may have worked in it.
+  - **API**: `GET/POST /system/update`, administrators only; `enabled: false` without `IRIS_UPDATE_DIR`, so the hosted system shows nothing.
+  - Rejected: Watchtower or a nightly pull (no consent, no copy, no way back), and a container manager UI for the customer (control over every container for one button).
+- **Consequences**:
+  - Any administrator of any organization on that server can start an update.
+  - Changes to the compose files, the updater or PostgreSQL still need `install.sh`.
+  - A version that starts but misbehaves is not caught; approval is the safeguard.
+
+---
+
+*Last verified against the checked-in repository state on 2026-12-30.*

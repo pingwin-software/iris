@@ -27,6 +27,7 @@ const ACTION_KEYS: Record<string, string> = {
   'PUT /settings': 'settingsUpdate',
   'PUT /settings/login-logo': 'logoUpdate',
   'DELETE /settings/login-logo': 'logoDelete',
+  'POST /system/update': 'systemUpdate',
   'POST /process-templates': 'processTemplateCreate',
   'PUT /process-templates/{id}': 'processTemplateUpdate',
   'DELETE /process-templates/{id}': 'processTemplateDelete',

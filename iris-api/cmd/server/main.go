@@ -102,6 +102,7 @@ func main() {
 		Backups:           backupManager,
 		Version:           buildinfo.Version,
 		Commit:            buildinfo.Commit,
+		UpdateDir:         strings.TrimSpace(os.Getenv("IRIS_UPDATE_DIR")),
 	})
 
 	addr := os.Getenv("IRIS_API_ADDR")

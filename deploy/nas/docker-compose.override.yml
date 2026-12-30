@@ -1,0 +1,62 @@
+# On-premises server with its own Docker (Asustor NAS): `docker compose` merges
+# this over docker-compose.yml. IRIS_VERSION in .env pins the version; the
+# updater changes it.
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    <<: *logging
+    # A plain folder, so removing the Docker app cannot take the data with it.
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+  backend:
+    <<: *logging
+    image: "ghcr.io/pingwin-software/iris-backend:${IRIS_VERSION:?missing in .env}"
+    environment:
+      IRIS_UPDATE_DIR: "/updates"
+    volumes:
+      - ./updates/status:/updates/status:ro
+      - ./updates/requests:/updates/requests
+    # The first start of the database takes a while on slow disks; the API
+    # exits when it cannot connect.
+    depends_on:
+      db:
+        condition: service_healthy
+  frontend:
+    <<: *logging
+    image: "ghcr.io/pingwin-software/iris-frontend:${IRIS_VERSION:?missing in .env}"
+  # Nightly pg_dump at 02:15, 14 kept. A container instead of cron, because
+  # the NAS can rewrite its crontab on updates.
+  backup:
+    <<: *logging
+    image: "postgres:16.15"
+    restart: unless-stopped
+    init: true
+    environment:
+      TZ: "Europe/Belgrade"
+      PGHOST: "db"
+      PGUSER: "iris"
+      PGDATABASE: "iris"
+      PGPASSWORD: "${POSTGRES_PASSWORD:?missing in .env}"
+    volumes:
+      - ./backups:/backups
+      - ./backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "/backup.sh", "loop"]
+  # Installs the version an administrator asks for in Settings. The Docker
+  # socket makes it as powerful as root on this server, which is why it has no
+  # ports and Iris can only leave it a request file.
+  updater:
+    <<: *logging
+    image: "ghcr.io/pingwin-software/iris-updater:latest"
+    restart: unless-stopped
+    init: true
+    environment:
+      IRIS_HOME: "${IRIS_HOME:?missing in .env}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # The same path inside and outside: compose resolves ./pgdata and the
+      # other folders from in here, and the host's Docker mounts them.
+      - "${IRIS_HOME}:${IRIS_HOME}"

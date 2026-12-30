@@ -33,6 +33,7 @@ import type {
   OrganizationSettings,
   PublicOrganization,
 } from '@/types/settings'
+import type { SystemUpdate } from '@/types/system'
 import type {
   PlatformLoginResponse,
   PlatformMetrics,
@@ -168,6 +169,9 @@ declare global {
       getLoginLogo: () => Promise<Blob | null>
       updateLoginLogo: (upload: LoginLogoUpload) => Promise<LoginLogoInfo>
       deleteLoginLogo: () => Promise<void>
+      /** Updates of an on-premises install (admin); `enabled` is false on the hosted system. */
+      getSystemUpdate: () => Promise<SystemUpdate>
+      startSystemUpdate: (version: string) => Promise<SystemUpdate>
       /** Backoffice (superadmin accounts and cookie, separate from organization users; see iris-api platform.go). */
       platformLogin: (credentials: { username: string; password: string }) => Promise<PlatformLoginResponse>
       /** Second sign-in step for an account with two-factor sign-in: a TOTP or recovery code. */

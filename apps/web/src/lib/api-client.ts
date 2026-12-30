@@ -54,6 +54,7 @@ import type {
   PlatformAdminSummary,
   PlatformCreateAdminInput,
 } from '@/types/platform'
+import type { SystemUpdate } from '@/types/system'
 import type { Announcement, PlatformAnnouncement, PlatformAnnouncementInput } from '@/types/announcement'
 import type {
   ProcessGraph,
@@ -809,6 +810,16 @@ export function createHttpApi(baseUrl: string, baseFetch: FetchLike = fetch): Wi
         credentialedRequest({ method: 'DELETE' }),
       )
       if (!response.ok) await readJSON<never>(response)
+    },
+
+    async getSystemUpdate() {
+      const response = await fetchImpl(url('/system/update'), credentialedRequest())
+      return readJSON<SystemUpdate>(response)
+    },
+
+    async startSystemUpdate(version: string) {
+      const response = await fetchImpl(url('/system/update'), jsonRequest('POST', { version }))
+      return readJSON<SystemUpdate>(response)
     },
 
     async platformLogin(credentials) {
