@@ -20,6 +20,7 @@ import { BillingDefaultsSettings } from "@/components/settings/BillingDefaultsSe
 import { PriorityDefaultsSettings } from "@/components/settings/PriorityDefaultsSettings";
 import { SellerIdentitySettings } from "@/components/settings/SellerIdentitySettings";
 import { ShippingOptionsSettings } from "@/components/settings/ShippingOptionsSettings";
+import { SystemUpdateSettings } from "@/components/settings/SystemUpdateSettings";
 import { useOrganization } from "@/hooks/useOrganization";
 
 // Maps a font-scale option value to its i18n key suffix under settings.font.
@@ -55,6 +56,8 @@ export function SettingsPage(): React.JSX.Element {
         </div>
 
         <div className="space-y-8 px-5 pb-10 sm:px-8 lg:px-10">
+          {isAdmin && <SystemUpdateSettings />}
+
           {isAdmin && <OrganizationNameSettings />}
 
           {isAdmin && <LoginLogoSettings />}

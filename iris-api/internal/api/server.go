@@ -77,6 +77,9 @@ type Config struct {
 	// Version reads as "dev".
 	Version string
 	Commit  string
+	// UpdateDir is the folder shared with the updater on an on-premises
+	// install (IRIS_UPDATE_DIR, system_update.go); empty everywhere else.
+	UpdateDir string
 }
 
 func DefaultConfig() Config {
@@ -301,6 +304,8 @@ func (s *Server) Routes() http.Handler {
 		protected.Get("/settings/login-logo", s.handleLoginLogo)
 		protected.Put("/settings/login-logo", s.requireAdmin(s.handleUpdateLoginLogo))
 		protected.Delete("/settings/login-logo", s.requireAdmin(s.handleDeleteLoginLogo))
+		protected.Get("/system/update", s.requireAdmin(s.handleSystemUpdate))
+		protected.Post("/system/update", s.requireAdmin(s.handleStartSystemUpdate))
 		protected.Get("/users", s.requireAdmin(s.handleListUsers))
 		protected.Post("/users", s.requireAdmin(s.handleCreateUser))
 		protected.Put("/users/{id}", s.requireAdmin(s.handleUpdateUser))

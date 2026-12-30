@@ -242,6 +242,11 @@ novo". `lib/whats-new.test.ts` checks ids, order, both languages and audiences.
   production unless `IRIS_SECURE_COOKIES=false` (plain-http LAN installs: the
   on-premises stacks: Docker Desktop in `deploy/README.md`, Hyper-V VM in
   `deploy/VM.md`).
+- **On-premises updates** (D-033, `deploy/nas/README.md`): Settings card "Verzija Irisa" and admin
+  `GET/POST /system/update`, off unless `IRIS_UPDATE_DIR` is set. The work is done by `cmd/updater`
+  (`internal/updater`), the only container with the Docker socket; never give it to the API. It offers
+  the `:stable` tag, moved by the `promote-stable.yml` workflow. After changing it run
+  `deploy/nas/test-update.sh` (real containers, a good and a broken version).
 - **Multi-tenancy:** login takes `{ orgSlug, username, password }`; store queries
   are scoped by the tenant resolved from the session (`tenantFromContext`), and a
   missing tenant returns `ErrNoTenant`. `irisctl create-user` / `import-csv --apply`

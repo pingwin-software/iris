@@ -1,0 +1,46 @@
+name: Offer a version to on-premises installs
+
+# Moves the ":stable" tag, which is what the updater of an on-premises install
+# offers its administrators (deploy/nas/README.md). Nothing is built, and the
+# hosted system is not touched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Released version, e.g. 2.34.0"
+        required: true
+
+permissions:
+  packages: write
+
+concurrency:
+  group: promote-stable
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Move the tag
+        env:
+          VERSION: ${{ inputs.version }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a version: $VERSION"; exit 1; }
+          base="ghcr.io/$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          # Both must exist and say which version they are before either moves.
+          for name in iris-backend iris-frontend; do
+            label="$(docker buildx imagetools inspect "$base/$name:$VERSION" --format '{{json .Image}}' \
+              | jq -r '[.. | objects | .Labels? // empty | .["org.opencontainers.image.version"] // empty][0] // ""')"
+            [ "$label" = "$VERSION" ] || { echo "::error::$name:$VERSION is labelled '$label' (released before the updater existed?)"; exit 1; }
+          done
+          for name in iris-backend iris-frontend; do
+            docker buildx imagetools create -t "$base/$name:stable" "$base/$name:$VERSION"
+          done
+          echo "On-premises installs will offer $VERSION within 6 hours." >> "$GITHUB_STEP_SUMMARY"

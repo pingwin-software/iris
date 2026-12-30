@@ -620,6 +620,53 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /system/update:
+    get:
+      tags: [Settings]
+      summary: State of updates on an on-premises install (admin only)
+      operationId: getSystemUpdate
+      responses:
+        '200':
+          description: The update state; `enabled` is false on the hosted system
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemUpdate'
+        '403':
+          description: Caller is not an administrator
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Settings]
+      summary: Ask the updater to install the version it offers (admin only)
+      operationId: startSystemUpdate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SystemUpdateRequest'
+      responses:
+        '202':
+          description: The request was handed to the updater
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemUpdate'
+        '403':
+          description: Caller is not an administrator
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Not an on-premises install, the updater is not running, an update is under way, or the version is not the offered one
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /users:
     get:
       tags: [Users]
@@ -7888,6 +7935,45 @@ components:
         data:
           type: string
           description: Base64 image bytes (a full data URL is also accepted). Max 512 KB decoded; the server sniffs the actual type.
+    SystemUpdate:
+      type: object
+      description: Updates of an on-premises install (D-033).
+      required: [enabled, online, state, currentVersion, availableVersion, targetVersion, checkedAt, finishedAt]
+      properties:
+        enabled:
+          type: boolean
+          description: False on the hosted system; the other fields then mean nothing.
+        online:
+          type: boolean
+          description: The updater has reported recently and can take a request.
+        state:
+          type: string
+          enum: [idle, requested, downloading, backing-up, installing, rolling-back, succeeded, rolled-back, failed]
+        currentVersion:
+          type: string
+        availableVersion:
+          type: string
+          nullable: true
+          description: A newer approved version, when there is one.
+        targetVersion:
+          type: string
+          nullable: true
+          description: The version of the update under way, or of the last one.
+        checkedAt:
+          type: string
+          format: date-time
+          nullable: true
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+    SystemUpdateRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: string
+          description: Must equal the offered `availableVersion`.
     LoginLogoInfo:
       type: object
       required: [logoVersion]

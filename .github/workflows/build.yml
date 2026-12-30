@@ -92,6 +92,9 @@ jobs:
             dockerfile: backend/Dockerfile
           - name: frontend
             dockerfile: frontend/Dockerfile
+          # Runs on on-premises servers only (deploy/nas).
+          - name: updater
+            dockerfile: deploy/updater.Dockerfile
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -118,6 +121,7 @@ jobs:
           fi
           tags="${tags}"$'\n'"${image}:${version}"
 
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
           {
             echo "tags<<EOF"
             echo "${tags}"
@@ -138,6 +142,8 @@ jobs:
           file: ${{ matrix.image.dockerfile }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
+          # The updater reads the version of ":stable" from this label.
+          labels: org.opencontainers.image.version=${{ steps.meta.outputs.version }}
           # Bake each surface's Sentry DSN in at build time. Each Dockerfile
           # only declares the ARG it needs (backend: SENTRY_DSN; frontend:
           # VITE_SENTRY_DSN), so passing both to both matrix entries is

@@ -28,6 +28,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// The hosted system: the update card asks once and stays hidden.
+const getSystemUpdate = async () => ({ enabled: false })
+
 describe('SettingsPage "Procesi rada" section and modules', () => {
   it.each([
     [NO_MODULES, false],
@@ -35,7 +38,7 @@ describe('SettingsPage "Procesi rada" section and modules', () => {
     [ALL_MODULES, true],
   ])('with %j the section is shown: %s and templates are fetched only then', async (modules, shown) => {
     const getProcessTemplates = vi.fn().mockResolvedValue([])
-    vi.stubGlobal('api', { getProcessTemplates })
+    vi.stubGlobal('api', { getProcessTemplates, getSystemUpdate })
     render(
       <MemoryRouter>
         <AuthContext.Provider value={{ currentUser: { id: 'u', username: 'admin', role: 'admin' }, onLogout: vi.fn() }}>
@@ -63,7 +66,7 @@ describe('SettingsPage seller identity card (D-030)', () => {
     [{ ...NO_MODULES, einvoicing: true }, true],
     [{ ...NO_MODULES, edispatch: true }, true],
   ])('with %j the card is shown: %s', (modules, shown) => {
-    vi.stubGlobal('api', { getProcessTemplates: vi.fn().mockResolvedValue([]) })
+    vi.stubGlobal('api', { getProcessTemplates: vi.fn().mockResolvedValue([]), getSystemUpdate })
     render(
       <MemoryRouter>
         <AuthContext.Provider value={{ currentUser: { id: 'u', username: 'admin', role: 'admin' }, onLogout: vi.fn() }}>

@@ -1240,6 +1240,23 @@ export function createFixtureApi(options: FixtureApiOptions = {}): Window['api']
       fixtureLoginLogo = null
     },
 
+    async getSystemUpdate() {
+      return {
+        enabled: false,
+        online: false,
+        state: 'idle' as const,
+        currentVersion: 'dev',
+        availableVersion: null,
+        targetVersion: null,
+        checkedAt: null,
+        finishedAt: null,
+      }
+    },
+
+    async startSystemUpdate() {
+      throw new Error('Ova instalacija se ne ažurira iz aplikacije.')
+    },
+
     async platformLogin(credentials) {
       platformSignedIn =
         credentials.username === FIXTURE_PLATFORM_ADMIN.username &&
