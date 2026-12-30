@@ -154,7 +154,7 @@ describe("WorkOrderForm catalog lines", () => {
     await user.clear(quantities[0]);
     await user.type(quantities[0], "0.5");
     expect(quantities[0]).toHaveValue(0.5);
-  });
+  }, 15_000); // types a lot; slow next to the rest of the suite
 
   it("keeps the picked service listed after it is on the order", async () => {
     const user = userEvent.setup();

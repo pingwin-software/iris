@@ -44,8 +44,10 @@ type CatalogItemQuery struct {
 	Kind       domain.CatalogItemKind
 	Search     string
 	ActiveOnly bool
-	Limit      int
-	Offset     int
+	// Special, when set, keeps only special items (true) or only regular ones.
+	Special *bool
+	Limit   int
+	Offset  int
 	// IDs, when non-empty, restricts results to these catalog item ids (batch
 	// lookup). Ids from another tenant are never returned.
 	IDs []string

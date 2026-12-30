@@ -176,7 +176,7 @@ describe('ProcessSimulator with stock', () => {
     }
     render(<ProcessSimulator graph={withUnlinked} stock={stock(500)} />)
     await user.click(screen.getByRole('tab', { name: /Testiranje/ }))
-    expect(screen.getByText('Ulaz „Lepak“ nije povezan sa artiklom iz kataloga — stanje se ne prati.')).toBeInTheDocument()
+    expect(screen.getByText('Ulaz „Lepak“ nije povezan sa artiklom iz cenovnika — stanje se ne prati.')).toBeInTheDocument()
     expect(screen.queryByText(/Nedovoljno materijala/)).not.toBeInTheDocument()
   })
 

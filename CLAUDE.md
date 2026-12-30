@@ -133,6 +133,13 @@ novo". `lib/whats-new.test.ts` checks ids, order, both languages and audiences.
   `components/ui/rich-text-input.tsx`. Render them with `RichText` or strip them (`stripRichText`, Go
   `internal/richtext`) on every surface that shows or matches such a field (catalog names, dashboard
   grouping, cost review, and e-invoice lines when they come); the TS and Go helpers are twins.
+- **Cenovnik and special items** (D-034): the catalog is "Cenovnik" in the UI (routes, code and API keep
+  `catalog`). Saving an order links every hand-typed line to the catalog item of its kind and name, or to a new
+  one with `isSpecial` (posebna usluga / poseban artikal), server-side and for every role
+  (`store/special_items.go`; twin for fixture mode `lib/special-items.ts`). A special item's cost never overrides
+  the line's, orders never write its price back, and cleanup skips it. Web: tabs `/catalog?tab=special-service|special-article`;
+  the item page shows its orders (`GET /catalog-items/{id}/usage`, costs stripped for operators) and admins turn
+  off "Posebna stavka" to make it regular. `useCatalogItems` refetches on every visit; keep it so.
 - **Print layout** (D-031): `OrganizationSettings.printLayout` (`app_settings`
   key `print_layout`, nullable) places the work order's blocks on a 12 x 24 grid; `null` prints the
   built-in template untouched. The rules are twins (Go `internal/printlayout`, TS `lib/print-layout.ts`)

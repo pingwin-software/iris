@@ -12,6 +12,9 @@
  */
 
 export type WhatsNewId =
+  | 'lessScrolling'
+  | 'quickCosts'
+  | 'specialItems'
   | 'holiday'
   | 'printLayout'
   | 'orderFormatting'
@@ -41,6 +44,9 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { id: 'lessScrolling', date: '2026-12-30' },
+  { id: 'quickCosts', date: '2026-12-30', for: 'admins' },
+  { id: 'specialItems', date: '2026-12-30' },
   { id: 'holiday', date: '2026-12-29' },
   { id: 'printLayout', date: '2026-12-28', for: 'admins' },
   { id: 'orderFormatting', date: '2026-12-28' },

@@ -16,6 +16,7 @@ export const emptyCatalogItem: CatalogItem = {
   taxGroup: DEFAULT_VAT_TYPE,
   description: null,
   isActive: true,
+  isSpecial: false,
 };
 
 /**
@@ -45,6 +46,19 @@ export function kindLabel(kind: CatalogItemKind): string {
     : i18n.t("catalog.kindArticle");
 }
 
+/** Kind as shown on an item: "Posebna usluga" / "Poseban artikal" for special ones. */
+export function itemKindLabel(item: Pick<CatalogItem, "kind" | "isSpecial">): string {
+  if (!item.isSpecial) return kindLabel(item.kind);
+  return item.kind === "service"
+    ? i18n.t("catalog.kindSpecialService")
+    : i18n.t("catalog.kindSpecialArticle");
+}
+
+/** The Cenovnik tab an item is listed on, for the way back from its page. */
+export function catalogListPath(item: Pick<CatalogItem, "kind" | "isSpecial">): string {
+  return item.isSpecial ? `/catalog?tab=special-${item.kind}` : "/catalog";
+}
+
 /**
  * Maps an editable catalog item to the input payload the API expects.
  * effectiveFrom (optional, YYYY-MM-DD) is the date a changed price takes effect;
@@ -65,6 +79,7 @@ export function toCatalogInput(
     taxGroup: blankToNull(item.taxGroup),
     description: blankToNull(item.description),
     isActive: item.isActive,
+    isSpecial: item.isSpecial,
     // Only articles carry stock thresholds; services never do.
     ...(item.kind === "article" ? { minStock: item.minStock ?? null } : {}),
     effectiveFrom: effectiveFrom ?? undefined,

@@ -64,6 +64,7 @@ Authenticated endpoints:
 - `POST /enum-values` · `PUT /enum-values/{id}` · `DELETE /enum-values/{id}` admin only
 - `GET /catalog-items` · `GET /catalog-items/{id}`
 - `GET /catalog-items/{id}/cost-history` admin only
+- `GET /catalog-items/{id}/usage` the item's order lines and totals (costs for admins only)
 - `POST /catalog-items` · `PUT /catalog-items/{id}` · `DELETE /catalog-items/{id}` admin only
 - `GET /settings`
 - `PUT /settings` admin only

@@ -4,6 +4,7 @@ import {
   buildCostUpdates,
   collectUncostedRows,
   fillEmptyByPercent,
+  parseCost,
   setRowCost,
 } from "./bulk-cost";
 
@@ -64,5 +65,18 @@ describe("bulk cost backfill", () => {
     expect(updates).toHaveLength(1);
     expect(updates[0].order.id).toBe("b");
     expect(updates[0].lineItems.map((line) => line.unitCost)).toEqual([null, 900]);
+  });
+});
+
+describe("parseCost", () => {
+  it("reads both decimal signs and thousands dots", () => {
+    expect(["", " 12 ", "12,5", "12.5", "1.250", "1.250.000,75"].map(parseCost)).toEqual([
+      null, 12, 12.5, 12.5, 1250, 1250000.75,
+    ]);
+  });
+  it("rejects anything else", () => {
+    expect(["1,", "-3", "12 din", "1.25.0", "1,2,3"].map(parseCost)).toEqual(
+      Array(5).fill("invalid"),
+    );
   });
 });

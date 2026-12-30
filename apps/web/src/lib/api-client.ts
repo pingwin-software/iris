@@ -23,6 +23,7 @@ import type {
   CatalogItemInput,
   CatalogItemListResult,
   CatalogItemQuery,
+  CatalogItemUsage,
 } from '@/types/catalog'
 import type {
   LoginLogoInfo,
@@ -692,6 +693,7 @@ export function createHttpApi(baseUrl: string, baseFetch: FetchLike = fetch): Wi
       if (query.kind) params.set('kind', query.kind)
       if (query.q) params.set('q', query.q)
       if (query.active) params.set('active', 'true')
+      if (query.special !== undefined) params.set('special', String(query.special))
       if (query.limit !== undefined) params.set('limit', String(query.limit))
       if (query.offset !== undefined) params.set('offset', String(query.offset))
       if (query.ids) params.set('ids', query.ids.join(','))
@@ -702,6 +704,14 @@ export function createHttpApi(baseUrl: string, baseFetch: FetchLike = fetch): Wi
       )
       const result = await readJSON<CatalogItemListResult>(response)
       return { items: readArray(result?.items), total: result?.total ?? 0 }
+    },
+
+    async getCatalogItemUsage(id: string) {
+      const response = await fetchImpl(
+        url(`/catalog-items/${encodeURIComponent(id)}/usage`),
+        credentialedRequest(),
+      )
+      return readJSON<CatalogItemUsage>(response)
     },
 
     async getCatalogItemById(id: string) {

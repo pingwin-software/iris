@@ -400,4 +400,25 @@ This document records the project-level architectural decisions (ADRs) that shap
 
 ---
 
+## D-034: Hand-typed order lines join the catalog as special items
+- **Status**: `accepted`. Design: `docs/superpowers/specs/2026-12-30-less-scrolling-design.md`.
+- **Context**: Saving an order as an administrator used to create an ordinary catalog item for every priced ad-hoc line ("posebna stavka"), so one-off jobs mixed with the regular price list, and lines an operator typed were recorded nowhere.
+- **Decision**:
+  - **Saving an order links every hand-typed line**, whoever saves it, in the same transaction: to the active regular item of the same kind and name (case, spacing and `**bold**` ignored), else to the special one, else to a new catalog item with `is_special`. Its sale price is the line's net price; a missing one is filled in by a later priced line.
+  - **Left out**: lines without a name, and the stand-in line of an order that has a price and no items.
+  - **Correcting a typed line's name or kind** renames its special item while no other order, line or stock movement uses it. Otherwise the line moves to an item of its own.
+  - **Cost stays on the order.** A special item's cost never overrides a line's; it only fills in a line that never had one. Orders do not write a special item's price back either.
+  - Special items are skipped by the catalog cleanup, and special articles are listed in Magacin only once they have a movement.
+  - An administrator makes one regular by turning off "Posebna stavka" on its page.
+  - Migration v34 links the lines of existing orders the same way; their prices and costs do not change.
+  - `GET /catalog-items/{id}/usage` returns the item's order lines. Costs and profit are stripped for operators.
+  - The rules have twins: Go `internal/store/special_items.go` + `internal/specialitems`, TypeScript `lib/special-items.ts` (fixture mode).
+  - The catalog is called **Cenovnik** in the UI. Routes, code and the API keep `catalog`.
+- **Consequences**:
+  - The catalog grows with one-off jobs, on tabs of their own.
+  - Items the old behaviour created stay regular; nothing marks which they were.
+  - Usage reads all of the organization's orders on each request; if that gets slow, it needs an index of lines.
+
+---
+
 *Last verified against the checked-in repository state on 2026-12-30.*

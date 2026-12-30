@@ -93,6 +93,9 @@ Catalog sale prices are net (bez PDV-a). On an `cashCollection` (otkup) order th
 web form prices catalog articles (roba) gross, at the item's PDV type; catalog
 services keep their catalog price. Faktura and profaktura keep net prices.
 
+### Special Item (`Posebna stavka`)
+A catalog item that came from an order line typed by hand: a special service (`posebna usluga`) or special article (`poseban artikal`), `isSpecial` in the API. Saving the order creates it or links the line to the one of the same name and kind. Its cost is entered on each order. See [D-034](DECISIONS.md#d-034-hand-typed-order-lines-join-the-catalog-as-special-items). The catalog itself is called `Cenovnik` in the UI.
+
 ### PDV Type (catalog `taxGroup`)
 The catalog item's `taxGroup` (`Poreska grupa`) holds the fiscal-receipt tax label:
 - `DJ`: General rate (opšta stopa), 20% — `Đ` on fiscal receipts. Default for empty or unknown codes.

@@ -411,6 +411,7 @@ var sqliteMigrations = []struct {
 	{version: 31, sql: planningMigration},
 	{version: 32, sql: workOrderProcessQuantitiesPerOrderMigration},
 	{version: 33, sql: machineDowntimesMigration},
+	{version: 34, fn: specialCatalogItemsMigration},
 }
 
 func RunMigrations(ctx context.Context, db *sql.DB) error {

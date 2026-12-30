@@ -403,7 +403,7 @@ var demoArticles = []demoArticle{
 	{key: "folija", code: "FOL-LAM", name: "Folija za laminaciju 125 µ", unit: "rolna", purchase: 1100, minStock: 2, opening: 1.5, taxGroup: "20"},
 	{key: "makulatura", code: "MAK-001", name: "Makulatura", unit: "tabak"},
 	{key: "otpad", code: "OTP-BAN", name: "Otpad bannera", unit: "m2"},
-	// Candidates for Katalog → Čišćenje (missing prices) and an inactive article.
+	// Candidates for Cenovnik → Očisti cenovnik (missing prices) and an inactive article.
 	{key: "kesa", code: "KES-PAP", name: "Kesa papirna sa ručkom", unit: "kom", sale: 40, taxGroup: "20", description: "Nabavna cena još nije uneta."},
 	{key: "papir80a4", code: "PAP-80-A4", name: "Papir 80g A4 (stari šifarnik)", unit: "ris", purchase: 480, inactive: true},
 }

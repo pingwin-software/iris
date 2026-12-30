@@ -248,27 +248,27 @@ function WorkOrderCreatePage(): React.JSX.Element {
 
   return (
     <>
-      <div className="space-y-8">
-        <header className="animate-iris-enter border-b border-border px-4 pt-6 pb-6 sm:px-10 sm:pt-8 sm:pb-7">
+      <div>
+        <header className="animate-iris-enter flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4 pb-3 sm:px-10">
           <button
             type="button"
             onClick={() => navigate("/work-orders")}
-            className="iris-focusable iris-press group mb-6 inline-flex items-center gap-1.5 bg-transparent p-0 text-[11px] text-[color:var(--iris-ink-mute)] hover:text-foreground"
+            className="iris-focusable iris-press group inline-flex items-center gap-1.5 bg-transparent p-0 text-[11px] text-[color:var(--iris-ink-mute)] hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 ease-out group-hover:-translate-x-0.5" />
             {t("workOrders.create.back")}
           </button>
-          <p className="text-[10px] font-medium uppercase tracking-[2px] text-[color:var(--iris-ink-mute)]">
-            {t("workOrders.create.eyebrow")}
-          </p>
+          <h1 className="text-[20px] font-normal tracking-[-0.4px] text-foreground">
+            {t("workOrders.create.title")}
+          </h1>
           <div
             data-tour="work-order-number"
-            className="mt-3 inline-flex items-baseline gap-2 rounded-md border border-border bg-[color:var(--iris-surface-raised,transparent)] px-3 py-1.5"
+            className="inline-flex items-baseline gap-2 rounded-md border border-border bg-[color:var(--iris-surface-raised,transparent)] px-2.5 py-1"
           >
             <span className="text-[10px] font-medium uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
               {t("workOrders.create.orderNumberLabel")}
             </span>
-            <span className="font-mono text-[15px] font-medium tabular-nums text-foreground">
+            <span className="font-mono text-[13px] font-medium tabular-nums text-foreground">
               {isInteractiveTour
                 ? t("help.tour.demoOrderNumber")
                 : reservedOrderNumber ??
@@ -277,12 +277,6 @@ function WorkOrderCreatePage(): React.JSX.Element {
                     : t("workOrders.create.orderNumberPending"))}
             </span>
           </div>
-          <h1 className="mt-2.5 text-[24px] font-normal leading-[1.1] tracking-[-0.5px] text-foreground sm:text-[32px] sm:leading-[1.08]">
-            {t("workOrders.create.title")}
-          </h1>
-          <p className="mt-2 text-[13px] text-[color:var(--iris-ink-soft)]">
-            {t("workOrders.create.subtitle")}
-          </p>
         </header>
 
         <div className="animate-iris-enter px-4 sm:pl-10 sm:pr-0" style={{ animationDelay: "80ms" }}>

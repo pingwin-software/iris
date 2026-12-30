@@ -54,6 +54,9 @@ func catalogItemIDs(items []domain.InvoiceLineItem) []string {
 // and whether any line still lacks a cost (needsCostReview).
 //
 //   - costs maps catalog item id -> cost effective on the relevant date.
+//   - special holds the ids of special catalog items (see linkSpecialLines): what
+//     such work cost differs from job to job, so the line's own cost always wins
+//     and the item's cost only fills in a line that never had one.
 //   - prior is the order's line items before this save (nil on create); it lets
 //     preserve-mode keep frozen costs and protects an admin-entered ad-hoc cost
 //     from being wiped by a later operator edit that omits it.
@@ -66,6 +69,7 @@ func catalogItemIDs(items []domain.InvoiceLineItem) []string {
 func applyLineItemCosts(
 	items []domain.InvoiceLineItem,
 	costs map[string]float64,
+	special map[string]bool,
 	prior []domain.InvoiceLineItem,
 	mode costCaptureMode,
 ) ([]domain.InvoiceLineItem, *float64, bool) {
@@ -93,6 +97,10 @@ func applyLineItemCosts(
 			// the "—" and "0" cases editable.
 			catalogCost := catalogCostPtr(costs, *line.CatalogItemID)
 			switch {
+			case special[*line.CatalogItemID] && line.UnitCost != nil:
+				cost = line.UnitCost
+			case special[*line.CatalogItemID] && existed && prev != nil:
+				cost = prev
 			case catalogCost != nil && *catalogCost > 0 &&
 				mode == costModePreserve && existed && prev != nil:
 				cost = prev // freeze: keep the cost captured at creation

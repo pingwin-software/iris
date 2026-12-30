@@ -127,7 +127,7 @@ describe('StockReceiptDialog', () => {
 
   it('removes a line and surfaces API errors', async () => {
     const user = userEvent.setup()
-    const failure = new ApiError('Artikal nije pronađen u katalogu.', { status: 422, url: 'http://x/stock/receipts' })
+    const failure = new ApiError('Artikal nije pronađen u cenovniku.', { status: 422, url: 'http://x/stock/receipts' })
     const postStockReceipt = vi.fn().mockRejectedValue(failure)
     const { onPosted } = setup({ postStockReceipt })
     await addArticle(user, /Papir 80g A3/)
@@ -138,7 +138,7 @@ describe('StockReceiptDialog', () => {
     await user.type(screen.getByLabelText('Količina: Boja CMYK'), '1')
     await user.click(screen.getByRole('button', { name: 'Evidentiraj prijem' }))
     await waitFor(() => expect(toastError).toHaveBeenCalled())
-    expect(toastError.mock.calls[0][0]).toContain('Artikal nije pronađen u katalogu.')
+    expect(toastError.mock.calls[0][0]).toContain('Artikal nije pronađen u cenovniku.')
     expect(postStockReceipt).toHaveBeenCalledTimes(1)
     expect(onPosted).not.toHaveBeenCalled()
   })

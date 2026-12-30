@@ -30,6 +30,8 @@ export const queryKeys = {
   workOrderList: (params: object) => ['work-orders', 'list', params] as const,
   workOrderCount: (params: object) => ['work-orders', 'count', params] as const,
   workOrder: (id: string) => ['work-orders', 'detail', id] as const,
+  // Read from work-order lines, so it lives under the work-orders root.
+  catalogItemUsage: (id: string) => ['work-orders', 'catalog-item-usage', id] as const,
   enumValues: ['enum-values'] as const,
   catalogItems: ['catalog-items'] as const,
   catalogItemList: (query: object) => ['catalog-items', 'list', query] as const,
@@ -48,8 +50,9 @@ export function clearQueryCache(client: QueryClient = queryClient): void {
  * no call site can forget to invalidate.
  */
 const INVALIDATIONS: Partial<Record<keyof Window['api'], readonly QueryKey[]>> = {
-  createWorkOrder: [queryKeys.workOrders],
-  updateWorkOrder: [queryKeys.workOrders],
+  // Saving an order puts its hand-typed lines into the catalog.
+  createWorkOrder: [queryKeys.workOrders, queryKeys.catalogItems],
+  updateWorkOrder: [queryKeys.workOrders, queryKeys.catalogItems],
   deleteWorkOrder: [queryKeys.workOrders],
   // Saving a process can post stock (catalog items carry on-hand quantities)
   // and change an order's state.

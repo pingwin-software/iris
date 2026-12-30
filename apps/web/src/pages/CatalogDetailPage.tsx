@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2, Save, Trash2 } from "lucide-react";
 import { startOfDay } from "date-fns";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/ui/date-picker";
+import { CatalogItemUses } from "@/components/Catalog/CatalogItemUses";
 import { PriceHistoryPanel } from "@/components/Catalog/PriceHistoryPanel";
 import {
   AlertDialog,
@@ -22,11 +23,12 @@ import { useOrganization } from "@/hooks/useOrganization";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { useEnumValues } from "@/hooks/useEnumValues";
 import {
+  catalogListPath,
   costPriceLabel,
   emptyCatalogItem,
   formatActionError,
   formatCatalogPrice,
-  kindLabel,
+  itemKindLabel,
   toCatalogInput,
   todayIso,
 } from "@/lib/catalog";
@@ -53,6 +55,9 @@ function CatalogDetailPage(): React.JSX.Element {
   const readOnly = !isAdmin;
 
   const [item, setItem] = useState<CatalogItem>(emptyCatalogItem);
+  // The item as stored, which decides the way back and whether its orders show.
+  const [stored, setStored] = useState<CatalogItem>(emptyCatalogItem);
+  const listPath = catalogListPath(stored);
   const [loading, setLoading] = useState(!isNew);
   const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -87,6 +92,7 @@ function CatalogDetailPage(): React.JSX.Element {
         return;
       }
       setItem(found);
+      setStored(found);
       setBaseline(snapshotOf(found, todayIso()));
     } catch (error: unknown) {
       reportUnexpectedError("CatalogDetailPage.load", error);
@@ -128,6 +134,7 @@ function CatalogDetailPage(): React.JSX.Element {
         // The response reflects the price effective today; a scheduled future
         // change lives in the history panel. Reset the date and reload history.
         setItem(saved);
+        setStored(saved);
         setEffectiveFrom(todayIso());
         setBaseline(snapshotOf(saved, todayIso()));
         setHistoryRefresh((token) => token + 1);
@@ -144,7 +151,7 @@ function CatalogDetailPage(): React.JSX.Element {
       await window.api.deleteCatalogItem(item.id);
       toast.success(t("catalog.detail.deleted"));
       allowNavigation();
-      navigate("/catalog");
+      navigate(listPath);
     } catch (error: unknown) {
       reportUnexpectedError("CatalogDetailPage.delete", error);
       // 409: the article has warehouse movements, so it can only be deactivated.
@@ -156,7 +163,7 @@ function CatalogDetailPage(): React.JSX.Element {
     } finally {
       setConfirmDelete(false);
     }
-  }, [allowNavigation, item.id, navigate, t]);
+  }, [allowNavigation, item.id, listPath, navigate, t]);
 
   const title = isNew ? t("catalog.newItem") : item.name || t("catalog.detail.itemFallback");
 
@@ -195,14 +202,14 @@ function CatalogDetailPage(): React.JSX.Element {
         <div className="animate-iris-enter border-b border-border px-5 pt-7 pb-5 sm:px-8 lg:px-10">
           <button
             type="button"
-            onClick={() => navigate("/catalog")}
+            onClick={() => navigate(listPath)}
             className="iris-focusable iris-press mb-2 inline-flex items-center gap-1 bg-transparent text-[11px] text-[color:var(--iris-ink-soft)] hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             {t("catalog.breadcrumb")}
           </button>
           <div className="text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-            Iris · {kindLabel(item.kind).toLowerCase()}
+            Iris · {itemKindLabel(item).toLowerCase()}
           </div>
           <h1 className="mt-1 text-[30px] font-normal tracking-[-0.8px] text-foreground">
             {title}
@@ -211,6 +218,7 @@ function CatalogDetailPage(): React.JSX.Element {
 
         <div className="grid grid-cols-1 gap-0 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-8 px-5 pb-10 sm:px-8">
+            {!isNew && stored.isSpecial && <CatalogItemUses itemId={stored.id} isAdmin={isAdmin} />}
             <DetailsForm
               value={item}
               readOnly={readOnly}
@@ -230,7 +238,7 @@ function CatalogDetailPage(): React.JSX.Element {
               {t("catalog.detail.overview")}
             </div>
             <dl className="mt-4 space-y-3 text-[12px]">
-              <SummaryRow label={t("catalog.detail.kind")} value={kindLabel(item.kind)} />
+              <SummaryRow label={t("catalog.detail.kind")} value={itemKindLabel(item)} />
               <SummaryRow label={t("catalog.detail.unit")} value={item.unit} />
               {isAdmin && (
                 <SummaryRow
@@ -288,7 +296,7 @@ function CatalogDetailPage(): React.JSX.Element {
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate("/catalog")}
+                  onClick={() => navigate(listPath)}
                   className="iris-focusable iris-press bg-transparent py-2 text-[11px] text-[color:var(--iris-ink-mute)] hover:text-foreground"
                 >
                   {t("workOrders.form.cancel")}
@@ -492,6 +500,22 @@ function DetailsForm({
               className="h-4 w-4"
             />
             {t("catalog.detail.activeField")}
+          </label>
+        )}
+        {!readOnly && (
+          <label className="flex items-start gap-2 text-[11px] text-[color:var(--iris-ink-soft)] sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={value.isSpecial ?? false}
+              onChange={(event) => onChange({ ...value, isSpecial: event.target.checked })}
+              className="h-4 w-4"
+            />
+            <span>
+              {t("catalog.detail.specialField")}
+              <span className="mt-0.5 block text-[10px] text-[color:var(--iris-ink-mute)]">
+                {t("catalog.detail.specialHint")}
+              </span>
+            </span>
           </label>
         )}
         {readOnly ? (

@@ -22,7 +22,7 @@ import { MAX_COUNT_LINES, MAX_RECEIPT_LINES } from '@/types/stock'
 const MESSAGES = {
   loginRequired: 'Prijava je obavezna.',
   adminOnly: 'Potrebna je administratorska uloga.',
-  articleMissing: 'Artikal nije pronađen u katalogu.',
+  articleMissing: 'Artikal nije pronađen u cenovniku.',
   quantityPositive: 'Količina mora biti veća od nule.',
   countNegative: 'Izbrojana količina ne može biti negativna.',
   duplicate: 'Artikal se ponavlja.',
@@ -47,6 +47,7 @@ export interface StockCatalogArticle {
   kind: 'service' | 'article'
   unit: string
   isActive: boolean
+  isSpecial: boolean
   minStock: number | null
 }
 
@@ -219,6 +220,7 @@ export function createStockFixtureStore(context: StockFixtureContext): StockFixt
         const reserved = reservedMap()
         const term = query.search?.trim().toLowerCase()
         let levels = articles()
+          .filter((item) => !item.isSpecial || hasMovements(item.id))
           .map((item) => levelOf(item, reserved))
           .filter((level) => level.isActive || level.onHand !== 0)
         if (term) {

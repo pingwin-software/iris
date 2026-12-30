@@ -270,19 +270,7 @@ export function useLocalToday(): string {
   return today;
 }
 
-export interface UseWorkOrdersOptions {
-  /**
-   * Scope the list (and its "of all" count) to orders awaiting cost entry,
-   * filtered by the API — the cost-review queue lists exactly the set the
-   * sidebar badge counts (both come from the same server-side filter).
-   */
-  needsCostReview?: boolean;
-}
-
-export function useWorkOrders(
-  options: UseWorkOrdersOptions = {},
-): UseWorkOrdersResult {
-  const serverNeedsCostReview = options.needsCostReview === true;
+export function useWorkOrders(): UseWorkOrdersResult {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchParamsKey = searchParams.toString();
@@ -326,10 +314,9 @@ export function useWorkOrders(
 
   const exportFilters = useMemo<WorkOrderListFilters>(() => {
     const params = buildWorkOrderListFilters(filters, visibleColumnSet, today);
-    if (serverNeedsCostReview) params.needsCostReview = true;
     params.sort = toSortParam(sortField, sortDirection);
     return params;
-  }, [filters, visibleColumnSet, today, serverNeedsCostReview, sortField, sortDirection]);
+  }, [filters, visibleColumnSet, today, sortField, sortDirection]);
 
   const pageParams = useMemo(
     () => ({
@@ -355,9 +342,8 @@ export function useWorkOrders(
     () => ({
       view: "summary" as const,
       limit: 1,
-      ...(serverNeedsCostReview ? { needsCostReview: true } : {}),
     }),
-    [serverNeedsCostReview],
+    [],
   );
   const countQuery = useQuery({
     queryKey: queryKeys.workOrderCount(countParams),

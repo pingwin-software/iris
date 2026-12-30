@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ChevronRight, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { Pager } from "@/components/Pager";
@@ -9,11 +9,20 @@ import { CatalogCleanupDialog } from "@/components/Catalog/CatalogCleanupDialog"
 import { useAuth } from "@/hooks/useAuth";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useCatalogItems } from "@/hooks/useCatalogItems";
-import { formatCatalogPrice, kindLabel } from "@/lib/catalog";
+import { formatCatalogPrice, itemKindLabel } from "@/lib/catalog";
 import { formatStockQuantity } from "@/lib/stock/format";
-import type { CatalogItemKind } from "@/types/catalog";
+import type { CatalogItemKind, CatalogItemQuery } from "@/types/catalog";
 
-type KindFilter = "all" | CatalogItemKind;
+type CatalogTab = "all" | CatalogItemKind | `special-${CatalogItemKind}`;
+
+/** What each tab lists; regular and special items have tabs of their own. */
+const TAB_FILTERS: Record<CatalogTab, Pick<CatalogItemQuery, "kind" | "special">> = {
+  service: { kind: "service", special: false },
+  article: { kind: "article", special: false },
+  "special-service": { kind: "service", special: true },
+  "special-article": { kind: "article", special: true },
+  all: {},
+};
 
 const CATALOG_PAGE_SIZE = 25;
 
@@ -24,23 +33,27 @@ function CatalogPage(): React.JSX.Element {
   const { modules } = useOrganization();
   const isAdmin = currentUser.role === "admin";
 
-  const kindTabs: TabItem<KindFilter>[] = [
+  const tabs: TabItem<CatalogTab>[] = [
     { value: "service", label: t("catalog.tabService") },
     { value: "article", label: t("catalog.tabArticle") },
+    { value: "special-service", label: t("catalog.tabSpecialService") },
+    { value: "special-article", label: t("catalog.tabSpecialArticle") },
     { value: "all", label: t("catalog.tabAll") },
   ];
 
-  const [kindFilter, setKindFilter] = useState<KindFilter>("all");
+  // The tab lives in the URL, so Back from an item returns to the same list.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = tabs.find(({ value }) => value === searchParams.get("tab"))?.value ?? "all";
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const query = useMemo(
     () => ({
-      kind: kindFilter === "all" ? undefined : kindFilter,
+      ...TAB_FILTERS[tab],
       q: search.trim() || undefined,
       limit: CATALOG_PAGE_SIZE,
       offset: page * CATALOG_PAGE_SIZE,
     }),
-    [kindFilter, search, page],
+    [tab, search, page],
   );
   const { items, total, loading, reload } = useCatalogItems(query);
   const totalPages = Math.max(1, Math.ceil(total / CATALOG_PAGE_SIZE));
@@ -60,10 +73,13 @@ function CatalogPage(): React.JSX.Element {
   );
 
   // Any filter/search change resets to the first page.
-  const changeKind = useCallback((next: KindFilter) => {
-    setKindFilter(next);
-    setPage(0);
-  }, []);
+  const changeTab = useCallback(
+    (next: CatalogTab) => {
+      setSearchParams(next === "all" ? {} : { tab: next }, { replace: true });
+      setPage(0);
+    },
+    [setSearchParams],
+  );
   const changeSearch = useCallback((next: string) => {
     setSearch(next);
     setPage(0);
@@ -72,12 +88,9 @@ function CatalogPage(): React.JSX.Element {
   return (
     <>
       <div className="space-y-8">
-        <div className="animate-iris-enter flex flex-wrap items-end justify-between gap-4 border-b border-border px-5 pt-7 pb-5 sm:px-8 lg:px-10">
+        <div className="animate-iris-enter flex flex-wrap items-end justify-between gap-4 border-b border-border px-5 pt-5 pb-4 sm:px-8 lg:px-10">
           <div>
-            <div className="text-[10px] uppercase tracking-[1.5px] text-[color:var(--iris-ink-mute)]">
-              {t("catalog.eyebrow")}
-            </div>
-            <h1 className="mt-1 text-[30px] font-normal tracking-[-0.8px] text-foreground">
+            <h1 className="text-[24px] font-normal tracking-[-0.5px] text-foreground">
               {t("catalog.title")}
             </h1>
             <div className="mt-1 text-[12px] text-[color:var(--iris-ink-soft)]">
@@ -111,9 +124,10 @@ function CatalogPage(): React.JSX.Element {
         <div className="space-y-4 px-5 pb-8 sm:px-8">
           <div className="flex flex-wrap items-center gap-3">
             <Tabs
-              tabs={kindTabs}
-              value={kindFilter}
-              onValueChange={changeKind}
+              tabs={tabs}
+              value={tab}
+              onValueChange={changeTab}
+              className="flex-wrap"
               aria-label={t("catalog.filterAria")}
             />
             <div className="relative ml-auto min-w-[220px] flex-1 sm:max-w-xs">
@@ -141,11 +155,13 @@ function CatalogPage(): React.JSX.Element {
               </div>
             ) : items.length === 0 ? (
               <div className="px-4 py-10 text-center text-[12px] text-[color:var(--iris-ink-mute)]">
-                {search || kindFilter !== "all"
-                  ? t("catalog.emptyFilters")
-                  : isAdmin
-                    ? t("catalog.emptyAdmin")
-                    : t("catalog.empty")}
+                {!search && tab.startsWith("special-")
+                  ? t("catalog.emptySpecial")
+                  : search || tab !== "all"
+                    ? t("catalog.emptyFilters")
+                    : isAdmin
+                      ? t("catalog.emptyAdmin")
+                      : t("catalog.empty")}
               </div>
             ) : (
               <ul className="divide-y divide-[color:var(--iris-border-soft)]">
@@ -162,7 +178,7 @@ function CatalogPage(): React.JSX.Element {
                             {item.name}
                           </span>
                           <span className="shrink-0 border border-border px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-[color:var(--iris-ink-soft)]">
-                            {kindLabel(item.kind)}
+                            {itemKindLabel(item)}
                           </span>
                           {!item.isActive && (
                             <span className="shrink-0 text-[10px] uppercase tracking-wide text-[color:var(--iris-status-cancelled)]">
@@ -183,7 +199,7 @@ function CatalogPage(): React.JSX.Element {
                             .join(" · ")}
                         </span>
                         {/* Warehouse stock is tracked for articles only. */}
-                        {modules.stock && item.kind === "article" && typeof item.stockOnHand === "number" && (
+                        {modules.stock && item.kind === "article" && !(item.isSpecial && item.stockOnHand === 0) && typeof item.stockOnHand === "number" && (
                           <span
                             data-testid="catalog-stock"
                             className={

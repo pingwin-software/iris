@@ -83,7 +83,7 @@ export function BigPictureDiagram(): React.JSX.Element {
 }
 
 export function TenantDiagram(): React.JSX.Element {
-  const chips = ["Radni nalozi", "Klijenti", "Katalog", "Magacin", "Podešavanja", "Korisnici"];
+  const chips = ["Radni nalozi", "Klijenti", "Cenovnik", "Magacin", "Podešavanja", "Korisnici"];
   return (
     <Diagram title="Svaka organizacija ima svoje podatke i svoje korisnike" width={720} height={340}>
       <rect x={10} y={20} width={420} height={210} rx={10} style={{ fill: tint("accent", 6), stroke: TONE.accent, strokeWidth: 1.4 }} />
@@ -151,7 +151,7 @@ export function ModulesDiagram(): React.JSX.Element {
       <Text x={20} y={22} anchor="start" size={11} color={INK_MUTE}>
         DODATNI MODULI · podrazumevano isključeni
       </Text>
-      <Box x={20} y={198} w={680} h={54} title="Osnova, uvek uključena" sub="radni nalozi · klijenti i lokacije · katalog · kontrolna tabla · podešavanja · korisnici" />
+      <Box x={20} y={198} w={680} h={54} title="Osnova, uvek uključena" sub="radni nalozi · klijenti i lokacije · cenovnik · kontrolna tabla · podešavanja · korisnici" />
     </Diagram>
   );
 }
@@ -274,7 +274,7 @@ export function VatDiagram(): React.JSX.Element {
     { code: "A", name: "oslobođeno PDV-a", rate: "0%", result: "1.000 → 1.000", tone: "done" },
   ];
   return (
-    <Diagram title="Poreske grupe (PDV) u katalogu" width={720} height={150}>
+    <Diagram title="Poreske grupe (PDV) u cenovniku" width={720} height={150}>
       {cards.map((c, i) => {
         const x = 10 + i * 240;
         return (
@@ -643,7 +643,7 @@ export function EditLockDiagram(): React.JSX.Element {
 }
 
 // ---------------------------------------------------------------------------
-// Klijenti i katalog
+// Klijenti i cenovnik
 // ---------------------------------------------------------------------------
 
 export function CustomerTreeDiagram(): React.JSX.Element {

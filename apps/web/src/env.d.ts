@@ -25,6 +25,7 @@ import type {
   CatalogItemInput,
   CatalogItemListResult,
   CatalogItemQuery,
+  CatalogItemUsage,
 } from '@/types/catalog'
 import type {
   LoginLogoInfo,
@@ -151,6 +152,7 @@ declare global {
       updateEnumValue: (id: string, input: EnumValueInput) => Promise<EnumValue>
       deleteEnumValue: (id: string) => Promise<{ success: boolean }>
       getCatalogItems: (query?: CatalogItemQuery) => Promise<CatalogItemListResult>
+      getCatalogItemUsage: (id: string) => Promise<CatalogItemUsage>
       getCatalogItemById: (id: string) => Promise<CatalogItem | null>
       getCatalogItemCostHistory: (id: string) => Promise<CatalogItemCost[]>
       createCatalogItem: (input: CatalogItemInput) => Promise<CatalogItem>
