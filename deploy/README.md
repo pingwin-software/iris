@@ -1,5 +1,8 @@
 # Iris on-premises deployment (Windows Server, Docker Desktop)
 
+> **Simplest on Windows Server 2019 or newer:** the native installers in
+> **[windows/README.md](windows/README.md)**, with no Docker at all.
+
 > **Which guide?** This one runs Docker Desktop directly on Windows Server
 > 2022 or newer. On Windows Server 2019 or older (no WSL2), or whenever you
 > prefer Docker to run as a proper service with no signed-in user, follow

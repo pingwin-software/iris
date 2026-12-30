@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
+	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -29,7 +32,38 @@ const defaultDatabasePath = "./data/iris.db"
 // 4. start listening
 //
 // The request logic itself lives in internal/api/server.go.
+//
+// On Windows the binary can also run as a service (service_windows.go); the
+// on-premises installer in deploy/windows sets that up.
 func main() {
+	envFile := flag.String("env", "", "read configuration from this KEY=VALUE file")
+	flag.Parse()
+	if *envFile != "" {
+		if err := loadEnvFile(*envFile); err != nil {
+			log.Fatalf("read configuration: %v", err)
+		}
+	}
+	if path := strings.TrimSpace(os.Getenv("IRIS_LOG_FILE")); path != "" {
+		if err := useLogFile(path); err != nil {
+			log.Fatalf("open log file: %v", err)
+		}
+	}
+
+	isService, err := runAsService(run)
+	if !isService && err == nil {
+		// Serve until SIGINT/SIGTERM (docker stop sends SIGTERM).
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+		err = run(ctx)
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+
+// run serves until stop is cancelled or the server fails. It returns errors
+// instead of exiting so the deferred cleanup (store, Sentry) always happens.
+func run(stop context.Context) error {
 	ctx := context.Background()
 	env := getenv("IRIS_ENV", "development")
 
@@ -53,7 +87,7 @@ func main() {
 	databaseURL := strings.TrimSpace(os.Getenv("DATABASE_URL"))
 	dbPath, explicitDBPath := databasePathFromEnv(env)
 	if env == "production" && databaseURL == "" && !explicitDBPath {
-		log.Fatal("DATABASE_URL (postgres) or DATABASE_PATH (sqlite) is required in production")
+		return errors.New("DATABASE_URL (postgres) or DATABASE_PATH (sqlite) is required in production")
 	}
 	// IRIS_SESSION_SECRET is not used: session tokens are random and stored
 	// hashed, so nothing is signed with it. Older deployments still set it,
@@ -62,16 +96,16 @@ func main() {
 	var persistence store.Store
 	dataStore, err := openStore(ctx, databaseURL, dbPath)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer dataStore.Close()
 	if env == "production" {
 		hasDemoAdmin, err := dataStore.HasUserPassword(ctx, "admin", "admin123")
 		if err != nil {
-			log.Fatal(err)
+			return err
 		}
 		if hasDemoAdmin {
-			log.Fatal("refusing production startup with demo admin credentials")
+			return errors.New("refusing production startup with demo admin credentials")
 		}
 	}
 	persistence = dataStore
@@ -98,6 +132,7 @@ func main() {
 		SecureCookies:     secureCookiesFromEnv(env),
 		Production:        env == "production",
 		WebDir:            os.Getenv("IRIS_WEB_DIR"),
+		APIPrefix:         strings.TrimSpace(os.Getenv("IRIS_API_PREFIX")),
 		Release:           os.Getenv("IRIS_RELEASE"),
 		Backups:           backupManager,
 		Version:           buildinfo.Version,
@@ -128,21 +163,16 @@ func main() {
 	}
 
 	log.Printf("iris-api %s listening on %s", buildinfo.Version, addr)
-	// Serve until SIGINT/SIGTERM (docker stop sends SIGTERM), then drain in-flight
-	// requests and fall through to the deferred store Close so SQLite checkpoints
-	// its WAL instead of being killed mid-write.
-	stop, cancelSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	defer cancelSignals()
-
+	// Serve until asked to stop, then drain in-flight requests and fall through
+	// to the deferred store Close so SQLite checkpoints its WAL instead of being
+	// killed mid-write.
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- httpServer.ListenAndServe() }()
 
 	select {
 	case err := <-serveErr:
 		// ListenAndServe only returns on failure here (e.g. the port is taken).
-		log.Printf("server stopped: %v", err)
-		dataStore.Close()
-		os.Exit(1)
+		return fmt.Errorf("server stopped: %w", err)
 	case <-stop.Done():
 	}
 
@@ -152,6 +182,7 @@ func main() {
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		log.Printf("graceful shutdown: %v", err)
 	}
+	return nil
 }
 
 // openStore picks the storage engine. DATABASE_URL selects Postgres and wins

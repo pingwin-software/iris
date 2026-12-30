@@ -2131,6 +2131,21 @@ var browserCandidates = []string{
 	"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 }
 
+// windowsBrowserCandidates are the usual install locations of Edge and Chrome
+// on Windows, where neither is on %PATH%. Elsewhere the variables are unset and
+// the list is empty.
+func windowsBrowserCandidates() []string {
+	var candidates []string
+	for _, browser := range []string{`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`} {
+		for _, variable := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+			if dir := os.Getenv(variable); dir != "" {
+				candidates = append(candidates, dir+`\`+browser)
+			}
+		}
+	}
+	return candidates
+}
+
 // resolveBrowserPath returns an absolute path to the browser used for PDF
 // rendering. IRIS_CHROME_PATH wins when set (and is an error when it points at
 // nothing, so a typo in deployment config is loud rather than silently ignored);
@@ -2146,7 +2161,7 @@ func resolveBrowserPath() (string, error) {
 		return path, nil
 	}
 
-	for _, candidate := range browserCandidates {
+	for _, candidate := range append(windowsBrowserCandidates(), browserCandidates...) {
 		if path, err := exec.LookPath(candidate); err == nil {
 			return path, nil
 		}

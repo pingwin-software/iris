@@ -23,3 +23,7 @@ racun-*.html
 ponuda-*.pdf
 ponuda-*.html
 deploy/invoice/seller.json
+
+# Built by the Windows installer workflow.
+deploy/windows/stage/
+deploy/windows/out/
